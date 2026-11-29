@@ -4,7 +4,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.windowMgr = typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v2026.11.26-wm-top-offset-fix';
+window.__MOD_VERSIONS.windowMgr = typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v2026.11.30-portrait-responsive-fix';
 
 const ALL_DESKTOP_THEMES = [
   'theme-teal',
@@ -22,6 +22,10 @@ const ACCOUNT_POPUP_ID = 'myarchive95-account-menu-popup';
 const SEC_RET_HOVER_DESC =
   'SEC-RET.EXE — 1초(SEC) 단위 턴제 체스·리턴(RET) 레트로 디펜스. 이동 칸과 분기점 능력(3회 다이스)만 선택하며 시간 역행·잔상 리턴을 활용합니다.';
 
+function isPortraitOrCompactViewport() {
+  return window.innerWidth <= 768 || (window.innerHeight > window.innerWidth && window.innerWidth <= 900);
+}
+
 function getTopMenubarBottom() {
   const menubar = document.querySelector('.os-menubar, .top-menubar');
   if (menubar) {
@@ -30,7 +34,7 @@ function getTopMenubarBottom() {
       return Math.max(0, Math.round(rect.bottom));
     }
   }
-  return 30;
+  return isPortraitOrCompactViewport() ? 28 : 30;
 }
 
 function getWindowCoordinateBounds(winEl) {
@@ -76,8 +80,59 @@ function applyWindowManagerResponsiveStyle() {
   const style = document.createElement('style');
   style.id = WM_RESPONSIVE_STYLE_ID;
   style.textContent = `
+    .os-menubar,
+    .top-menubar {
+      max-width: 100vw;
+      flex-wrap: nowrap !important;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .os-menubar::-webkit-scrollbar,
+    .top-menubar::-webkit-scrollbar {
+      display: none;
+    }
+    .os-menubar > *,
+    .top-menubar > *,
+    .menu-bar-left,
+    .menu-bar-right,
+    .menu-item-wrap,
+    .menu-root,
+    .status-pill,
+    .os-brand-badge {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
     .desktop-workspace {
-      padding-top: 2px;
+      top: var(--menubar-bottom, 30px);
+      height: calc(var(--app-vh, 100dvh) - var(--menubar-bottom, 30px) - 38px);
+      padding-top: 4px;
+    }
+    .desk-icon,
+    .desktop-icon {
+      height: 86px !important;
+      max-height: 86px !important;
+      align-self: start;
+      justify-content: flex-start;
+      overflow: hidden;
+    }
+    .desk-icon-box,
+    .desktop-icon-art {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .desktop-icon-label {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.2;
+      width: 100%;
     }
     .floating-win {
       box-sizing: border-box;
@@ -137,11 +192,6 @@ function applyWindowManagerResponsiveStyle() {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-    .os-menubar,
-    .top-menubar {
-      max-width: 100vw;
-      flex-wrap: wrap;
     }
     .menu-dropdown,
     .menu-list,
@@ -266,34 +316,83 @@ function applyWindowManagerResponsiveStyle() {
       font-size: 10px;
       font-weight: 900;
     }
-    @media (max-width: 768px) {
-      .desktop-icons,
-      .icon-grid {
-        max-width: 100vw;
-        padding-bottom: 64px;
-      }
-      .floating-win.open:not(.minimized) {
-        position: fixed !important;
-        left: 6px !important;
-        right: 6px !important;
-        top: var(--menubar-bottom, 30px) !important;
-        width: calc(100vw - 12px) !important;
-        max-width: calc(100vw - 12px) !important;
-        height: auto !important;
-        max-height: calc(var(--app-vh, 100vh) - var(--menubar-bottom, 30px) - 42px) !important;
-        transform: none !important;
-      }
-      .floating-win .win-body {
-        padding: 8px !important;
-      }
-      #win-portfolio iframe {
-        min-height: 52vh !important;
-      }
-      .taskbar-tab {
-        max-width: 120px;
-        font-size: 0.74rem;
-      }
+
+    /* 세로형(모바일/좁은 분할 창) 레이아웃 전환 */
+    body.wm-portrait-mode .os-menubar,
+    body.wm-portrait-mode .top-menubar {
+      height: 28px;
+      padding: 0 6px;
+      gap: 4px;
     }
+    body.wm-portrait-mode .os-brand-badge {
+      font-size: 0.68rem;
+      padding: 1px 5px;
+      margin-right: 2px;
+    }
+    body.wm-portrait-mode .menu-root {
+      padding: 2px 5px;
+      font-size: 0.72rem;
+    }
+    body.wm-portrait-mode .status-pill {
+      font-size: 0.66rem;
+      padding: 1px 5px;
+    }
+    body.wm-portrait-mode .desktop-workspace {
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 6px 8px 64px;
+      -webkit-overflow-scrolling: touch;
+    }
+    body.wm-portrait-mode .desktop-icons,
+    body.wm-portrait-mode .icon-grid {
+      display: grid !important;
+      grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)) !important;
+      grid-auto-flow: row !important;
+      grid-template-rows: none !important;
+      grid-auto-columns: auto !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+      gap: 8px 6px !important;
+      align-items: start;
+    }
+    body.wm-portrait-mode .desk-icon,
+    body.wm-portrait-mode .desktop-icon {
+      width: 100% !important;
+      height: 82px !important;
+      max-height: 82px !important;
+      padding: 4px 2px !important;
+      font-size: 0.69rem !important;
+    }
+    body.wm-portrait-mode .desk-icon-box,
+    body.wm-portrait-mode .desktop-icon-art {
+      width: 38px !important;
+      height: 38px !important;
+    }
+    body.wm-portrait-mode .floating-win.open:not(.minimized) {
+      position: fixed !important;
+      left: 6px !important;
+      right: 6px !important;
+      top: var(--menubar-bottom, 28px) !important;
+      width: calc(100vw - 12px) !important;
+      max-width: calc(100vw - 12px) !important;
+      height: auto !important;
+      max-height: calc(var(--app-vh, 100vh) - var(--menubar-bottom, 28px) - 42px) !important;
+      transform: none !important;
+    }
+    body.wm-portrait-mode .floating-win .win-body {
+      padding: 8px !important;
+    }
+    body.wm-portrait-mode #win-portfolio iframe {
+      min-height: 52vh !important;
+    }
+    body.wm-portrait-mode .taskbar-tab {
+      max-width: 120px;
+      font-size: 0.74rem;
+    }
+
     @media (max-width: 480px) {
       #win-about-license .about-links-grid {
         grid-template-columns: 1fr !important;
@@ -303,10 +402,9 @@ function applyWindowManagerResponsiveStyle() {
         justify-content: flex-end;
       }
       .os-taskbar {
-        flex-wrap: wrap;
-        height: auto !important;
-        min-height: 36px;
-        padding: 3px 4px;
+        flex-wrap: nowrap;
+        height: 38px !important;
+        padding: 0 4px;
         gap: 4px;
       }
     }
@@ -316,6 +414,9 @@ function applyWindowManagerResponsiveStyle() {
 
 function syncWindowManagerViewportHeight() {
   applyWindowManagerResponsiveStyle();
+  const isPortrait = isPortraitOrCompactViewport();
+  document.body?.classList.toggle('wm-portrait-mode', isPortrait);
+
   const vh = window.visualViewport && typeof window.visualViewport.height === 'number' && window.visualViewport.height > 0
     ? Math.round(window.visualViewport.height)
     : window.innerHeight;
@@ -324,6 +425,25 @@ function syncWindowManagerViewportHeight() {
   }
   document.documentElement.style.setProperty('--menubar-bottom', `${getTopMenubarBottom()}px`);
 }
+
+// 가로 스크롤되는 상단 메뉴바에서도 드롭다운이 잘리지 않도록 fixed 위치 보정
+function positionOpenMenubarDropdowns() {
+  const menubarBottom = getTopMenubarBottom();
+  document.querySelectorAll('.menu-item-wrap.open .menu-dropdown').forEach(dd => {
+    const wrap = dd.closest('.menu-item-wrap');
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    dd.style.position = 'fixed';
+    dd.style.top = `${menubarBottom}px`;
+    const ddWidth = dd.offsetWidth || 230;
+    const clampedLeft = Math.max(6, Math.min(window.innerWidth - ddWidth - 6, Math.round(rect.left)));
+    dd.style.left = `${clampedLeft}px`;
+  });
+}
+
+document.addEventListener('click', () => {
+  requestAnimationFrame(positionOpenMenubarDropdowns);
+});
 
 // ============================================================
 // 0. 계정 전환 / 로그아웃 상태 관리 & 팝업 메뉴
@@ -630,7 +750,7 @@ function clampWindowToViewport(winEl) {
 
   const bounds = getWindowCoordinateBounds(winEl);
 
-  if (window.innerWidth <= 768) {
+  if (isPortraitOrCompactViewport()) {
     if (winEl.classList.contains('open') && !winEl.classList.contains('minimized')) {
       winEl.style.left = '6px';
       winEl.style.top = `${bounds.menubarBottom}px`;
@@ -772,7 +892,7 @@ function enableWindowDrag(winEl) {
 
   const onStart = (clientX, clientY, target) => {
     if (target.closest('button, a, input, select, textarea')) return;
-    if (window.innerWidth <= 768) return;
+    if (isPortraitOrCompactViewport()) return;
     if (winEl.classList.contains('win-maximized')) return;
     isDragging = true;
     focusWindow(winEl);
@@ -907,7 +1027,7 @@ function openAboutAndLicenseWindow(initialTab = 'creator') {
     winEl.dataset.winTitle = '제작자 및 라이선스 정보 — MY-ARCHIVE 95';
     winEl.dataset.dynamic = 'true';
 
-    const buildVer = window.__MOD_VERSIONS?.windowMgr || 'v2026.11.26';
+    const buildVer = window.__MOD_VERSIONS?.windowMgr || 'v2026.11.30';
 
     winEl.innerHTML = `
       <div class="win-titlebar draggable">
@@ -1208,7 +1328,7 @@ function injectDesktopWidgetIcons() {
   if (!iconContainer) return;
 
   const sampleTag = sampleIcon ? sampleIcon.tagName.toLowerCase() : 'button';
-  const sampleClass = sampleIcon ? sampleIcon.className : 'desktop-icon';
+  const sampleClass = sampleIcon ? sampleIcon.className : 'desk-icon desktop-icon';
 
   const secRetHeroSvg =
     window.GamePackModules?.secretSprites?.hero?.idle ||
@@ -1341,8 +1461,18 @@ function injectDesktopWidgetIcons() {
     }
   ];
 
+  // 기존 HTML 정적 아이콘과 라벨이 겹치는 위젯은 중복 생성하지 않음 (예: SEC-RET.EXE)
+  const existingLabels = new Set(
+    Array.from(iconContainer.querySelectorAll('.desk-icon, .desktop-icon, button, a')).map(node =>
+      (node.textContent || '').replace(/\s+/g, '').toUpperCase()
+    )
+  );
+
   widgetDefs.forEach(def => {
     if (document.getElementById(def.id)) return;
+    const normLabel = def.label.replace(/\(\d+\)/, '').replace(/\s+/g, '').toUpperCase();
+    if (existingLabels.has(normLabel)) return;
+
     const el = document.createElement(sampleTag);
     if (sampleTag === 'button') el.type = 'button';
     el.id = def.id;
@@ -1517,6 +1647,7 @@ function triggerBsodEasterEgg() {
 
 const handleViewportResize = () => {
   syncWindowManagerViewportHeight();
+  positionOpenMenubarDropdowns();
   document.querySelectorAll('.floating-win.open').forEach(clampWindowToViewport);
   const scr = document.getElementById('win95-screensaver');
   const canvas = document.getElementById('screensaver-canvas');
