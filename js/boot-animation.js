@@ -3,7 +3,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootAnimation = 'v2026.11.30-3d-forward-until-bios-end';
+window.__MOD_VERSIONS.bootAnimation = 'v2026.11.30-3d-forward-until-bios-end-fixed';
 
 const ANIM_SETUP_KEY = 'myarchive95_setup_v1';
 const DEFAULT_ANIM_SETUP = { resolution: '100', theme: 'theme-teal', crt: true, sound: true };
@@ -16,6 +16,13 @@ window.__ARCHIVE_GATE_DISMISSED = true;
 function animSafeEsc(str) {
   if (typeof window.esc === 'function') return window.esc(str);
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function loadInitialSetup() {
+  try {
+    const raw = localStorage.getItem(ANIM_SETUP_KEY);
+    return raw ? { ...DEFAULT_ANIM_SETUP, ...JSON.parse(raw) } : null;
+  } catch { return null; }
 }
 
 function isAnimSoundEnabled() {
@@ -35,7 +42,7 @@ function getAnimAudioContext() {
   return Ctx ? new Ctx() : null;
 }
 
-function startForwardMusicFor3dAnimation() {
+function triggerForwardMusicFor3dAnimation() {
   if (!isAnimSoundEnabled()) return;
   try {
     if (typeof window.__startForwardMusicFor3dAnimation === 'function') {
@@ -57,14 +64,6 @@ function stopBootMusicAfterBios() {
       window.stopPreClickWaitAudio();
     }
   } catch {}
-}
-
-// 초기 실행 텍스트 기반 SETUP 화면
-function loadInitialSetup() {
-  try {
-    const raw = localStorage.getItem(ANIM_SETUP_KEY);
-    return raw ? { ...DEFAULT_ANIM_SETUP, ...JSON.parse(raw) } : null;
-  } catch { return null; }
 }
 
 function applyInitialSetupToSystem(cfg) {
@@ -183,16 +182,17 @@ function openInitialSetupScreen(forceOpen = false, onCompleteCallback = null) {
 }
 
 function triggerCrtPowerOnFlash(targetEl) {
-  if (!targetEl) return;
-  targetEl.animate([
-    { transform: 'scaleY(0.01) scaleX(0.18)', filter: 'brightness(4.2) drop-shadow(0 0 28px #ffffff)', opacity: 0.95 },
-    { transform: 'scaleY(0.028) scaleX(1.02)', filter: 'brightness(3.2) drop-shadow(0 0 22px #a8f5ff)', opacity: 1, offset: 0.42 },
-    { transform: 'scaleY(1.01) scaleX(1)', filter: 'brightness(1.85) drop-shadow(0 0 12px rgba(255,255,255,0.6))', opacity: 1, offset: 0.72 },
-    { transform: 'scaleY(1) scaleX(1)', filter: 'brightness(1) drop-shadow(0 0 0 transparent)', opacity: 1 }
-  ], { duration: 820, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  if (!targetEl || typeof targetEl.animate !== 'function') return;
+  try {
+    targetEl.animate([
+      { transform: 'scaleY(0.01) scaleX(0.18)', filter: 'brightness(4.2) drop-shadow(0 0 28px #ffffff)', opacity: 0.95 },
+      { transform: 'scaleY(0.028) scaleX(1.02)', filter: 'brightness(3.2) drop-shadow(0 0 22px #a8f5ff)', opacity: 1, offset: 0.42 },
+      { transform: 'scaleY(1.01) scaleX(1)', filter: 'brightness(1.85) drop-shadow(0 0 12px rgba(255,255,255,0.6))', opacity: 1, offset: 0.72 },
+      { transform: 'scaleY(1) scaleX(1)', filter: 'brightness(1) drop-shadow(0 0 0 transparent)', opacity: 1 }
+    ], { duration: 820, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  } catch {}
 }
 
-// 레트로 VGA 해상도(640x480 스케일업) + 도트/CRT 질감
 function applyRetroBiosViewportStyle(biosEl) {
   if (!biosEl) return;
   Object.assign(biosEl.style, {
@@ -235,7 +235,6 @@ function applyRetroBiosViewportStyle(biosEl) {
   }
 }
 
-// Three.js 로우-폴리 3D CRT 모니터
 let __threeScriptPromise = null;
 
 function loadThreeJsLibrary() {
@@ -354,8 +353,7 @@ function play3dCrtMonitorAnimation(options = {}) {
     document.getElementById('pre-click-start-screen')?.remove();
     document.getElementById('pre-click-start-hit-layer')?.remove();
 
-    // 화면 돌아가는 3D CRT 애니메이션 진입 시 순방향 음악 재생 시작
-    startForwardMusicFor3dAnimation();
+    triggerForwardMusicFor3dAnimation();
 
     const alreadyClicked = Boolean(options.alreadyClicked);
     const autoStart = alreadyClicked || options.autoStart !== false;
@@ -387,7 +385,7 @@ function play3dCrtMonitorAnimation(options = {}) {
     const turnDurationMs = 2650, zoomDurationMs = 2750;
 
     stage.addEventListener('click', () => {
-      startForwardMusicFor3dAnimation();
+      triggerForwardMusicFor3dAnimation();
       if (rotationStarted) { finishIntro(); return; }
       rotationStarted = true;
       turnStartTime = performance.now();
@@ -465,7 +463,6 @@ function play3dCrtMonitorAnimation(options = {}) {
   });
 }
 
-// BIOS 비프음 / 드라이브 틱음 / 레트로 부팅음 & BIOS POST 실행
 function playBiosPostBeep(freq = 880, dur = 0.14) {
   if (!isAnimSoundEnabled()) return;
   try {
@@ -529,8 +526,42 @@ function playWin95StartupSound(forceOnce = true, bootState = null) {
   } catch {}
 }
 
+function ensureBiosStageDom(overlay) {
+  let biosEl = document.getElementById('boot-stage-bios');
+  if (biosEl) return biosEl;
+  const host = overlay || document.getElementById('os-boot-overlay') || document.body;
+  if (!host) return null;
+
+  biosEl = document.createElement('div');
+  biosEl.id = 'boot-stage-bios';
+  biosEl.style.cssText = 'display:flex;flex-direction:column;width:100%;height:100%;background:#050608;color:#d8e4f0;padding:18px;box-sizing:border-box;';
+  biosEl.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+      <span style="font-weight:900;color:#ffffff;">AWARD MODULAR BIOS v4.51PG — MY-ARCHIVE 95</span>
+      <span id="bios-sync-badge" style="color:#7cd4ff;font-weight:700;">ARCHIVE HOST: STANDBY</span>
+    </div>
+    <div style="margin-bottom:10px;color:#a8c8e8;">BASE MEMORY CHECK: <span id="bios-ram-count">640</span>K OK</div>
+    <div id="bios-log-lines" style="display:flex;flex-direction:column;gap:4px;font-size:13px;"></div>
+  `;
+  host.appendChild(biosEl);
+  return biosEl;
+}
+
 function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
-  const biosEl = document.getElementById('boot-stage-bios');
+  const state = bootState || window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: seqId || 1, timers: [] });
+  const activeSeqId = typeof seqId === 'number' ? seqId : (state.bootSeqId || 1);
+  state.bootSeqId = activeSeqId;
+  state.stage = 'bios';
+
+  const overlay = document.getElementById('os-boot-overlay');
+  if (overlay) overlay.style.display = 'flex';
+
+  const biosEl = ensureBiosStageDom(overlay);
+  if (biosEl) {
+    biosEl.style.display = 'flex';
+    biosEl.hidden = false;
+  }
+
   applyRetroBiosViewportStyle(biosEl);
   triggerCrtPowerOnFlash(biosEl);
 
@@ -540,8 +571,9 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
   if (logEl) logEl.innerHTML = '';
   if (ramEl) ramEl.textContent = '640';
 
-  if (bootState.ramInterval) { clearInterval(bootState.ramInterval); bootState.ramInterval = null; }
-  if (Array.isArray(bootState.timers)) { bootState.timers.forEach(clearTimeout); bootState.timers = []; }
+  if (state.ramInterval) { clearInterval(state.ramInterval); state.ramInterval = null; }
+  if (Array.isArray(state.timers)) { state.timers.forEach(clearTimeout); state.timers = []; }
+  else { state.timers = []; }
 
   let advancedFromBios = false;
 
@@ -550,24 +582,52 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
     window.removeEventListener('keydown', handleBiosInteract, true);
   };
 
-  // BIOS 화면 종료 시점: 스플래시 화면으로 넘어가면서 순방향 음악 정지
+  const finishBootToDesktop = () => {
+    stopBootMusicAfterBios();
+    if (typeof window.finishDesktopLogin === 'function') {
+      try { window.finishDesktopLogin(); return; } catch {}
+    }
+    if (overlay) overlay.style.display = 'none';
+    document.body.classList.remove('boot-locked', 'pre-login-lock');
+  };
+
+  const setStageSafe = (nextStage) => {
+    state.stage = nextStage;
+    if (typeof onSetStage === 'function') {
+      try { onSetStage(nextStage); return; } catch {}
+    }
+    if (nextStage === 'splash') {
+      if (biosEl) biosEl.style.display = 'none';
+      const splashEl = document.getElementById('boot-stage-splash');
+      if (splashEl) splashEl.style.display = 'flex';
+      else finishBootToDesktop();
+    } else if (nextStage === 'login') {
+      const splashEl = document.getElementById('boot-stage-splash');
+      if (splashEl) splashEl.style.display = 'none';
+      const loginEl = document.getElementById('boot-stage-login');
+      if (loginEl) loginEl.style.display = 'flex';
+      else finishBootToDesktop();
+    }
+  };
+
+  // BIOS 화면 종료 시점: 스플래시/로그인으로 넘어가면서 순방향 음악 정지
   const advanceToSplash = () => {
-    if (advancedFromBios || seqId !== bootState.bootSeqId) return;
+    if (advancedFromBios || activeSeqId !== state.bootSeqId) return;
     advancedFromBios = true;
     cleanupBiosListeners();
-    if (bootState.ramInterval) { clearInterval(bootState.ramInterval); bootState.ramInterval = null; }
-    if (Array.isArray(bootState.timers)) { bootState.timers.forEach(clearTimeout); bootState.timers = []; }
+    if (state.ramInterval) { clearInterval(state.ramInterval); state.ramInterval = null; }
+    if (Array.isArray(state.timers)) { state.timers.forEach(clearTimeout); state.timers = []; }
     if (ramEl) ramEl.textContent = '65536';
 
     stopBootMusicAfterBios();
-    onSetStage?.('splash');
-    bootState.timers.push(setTimeout(() => {
-      if (seqId === bootState.bootSeqId && bootState.stage === 'splash') onSetStage?.('login');
+    setStageSafe('splash');
+    state.timers.push(setTimeout(() => {
+      if (activeSeqId === state.bootSeqId && state.stage === 'splash') setStageSafe('login');
     }, 1500));
   };
 
   function handleBiosInteract(e) {
-    if (advancedFromBios || seqId !== bootState.bootSeqId || bootState.stage !== 'bios') return;
+    if (advancedFromBios || activeSeqId !== state.bootSeqId || state.stage !== 'bios') return;
     if (e.type === 'keydown') {
       const key = (e.key || '').toUpperCase();
       if (key === 'DELETE' || key === 'DEL') return;
@@ -580,13 +640,13 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
   window.addEventListener('keydown', handleBiosInteract, true);
 
   let ramVal = 640;
-  bootState.ramInterval = setInterval(() => {
-    if (seqId !== bootState.bootSeqId || advancedFromBios) { clearInterval(bootState.ramInterval); bootState.ramInterval = null; return; }
+  state.ramInterval = setInterval(() => {
+    if (activeSeqId !== state.bootSeqId || advancedFromBios) { clearInterval(state.ramInterval); state.ramInterval = null; return; }
     ramVal += 4096;
     if (ramVal >= 65536) {
       ramVal = 65536;
-      clearInterval(bootState.ramInterval); bootState.ramInterval = null;
-      if (!bootState.biosBeepPlayed && bootState.stage === 'bios') { bootState.biosBeepPlayed = true; playBiosPostBeep(920, 0.12); }
+      clearInterval(state.ramInterval); state.ramInterval = null;
+      if (!state.biosBeepPlayed && state.stage === 'bios') { state.biosBeepPlayed = true; playBiosPostBeep(920, 0.12); }
     }
     if (ramEl) ramEl.textContent = String(ramVal);
   }, 45);
@@ -601,8 +661,8 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
   ];
 
   postSteps.forEach(step => {
-    bootState.timers.push(setTimeout(() => {
-      if (seqId !== bootState.bootSeqId || bootState.stage !== 'bios' || advancedFromBios || !logEl) return;
+    state.timers.push(setTimeout(() => {
+      if (activeSeqId !== state.bootSeqId || state.stage !== 'bios' || advancedFromBios || !logEl) return;
       if (step.tick) playDriveSeekTick();
       const line = document.createElement('div');
       line.textContent = step.text;
@@ -611,6 +671,27 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
       if (syncBadge && step.text.includes('Archive Host')) { syncBadge.textContent = 'ARCHIVE HOST: CONNECTED'; syncBadge.style.color = '#55ff55'; }
     }, step.delay));
   });
+}
+
+if (typeof window.startBiosBootSequence !== 'function') {
+  window.startBiosBootSequence = function (opts = {}) {
+    const state = window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: 0, timers: [] });
+    state.bootSeqId = (state.bootSeqId || 0) + 1;
+    const seqId = state.bootSeqId;
+
+    const launchBios = () => {
+      const startBios = () => runBiosPostSequenceOnly(seqId, state);
+      if (typeof window.__runBeforeBiosAfterAnimation === 'function') {
+        window.__runBeforeBiosAfterAnimation(startBios);
+      } else {
+        startBios();
+      }
+    };
+
+    play3dCrtMonitorAnimation({ alreadyClicked: true, autoStart: true, ...opts }).then(() => {
+      if (seqId === state.bootSeqId) launchBios();
+    });
+  };
 }
 
 Object.assign(window, {
