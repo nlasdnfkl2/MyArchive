@@ -3,7 +3,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootLogin = 'v2026.11.26-boot-login-logout-fix';
+window.__MOD_VERSIONS.bootLogin = 'v2026.11.30-wait-preload-before-bios';
 
 const SESSION_USER_KEY = 'myarchive95_current_user_v2';
 const USERS_CACHE_KEY = 'myarchive95_users_cache_v2';
@@ -189,6 +189,29 @@ function loginSafeTone(type) {
   if (typeof window.playRetroTone === 'function') {
     try { window.playRetroTone(type); } catch {}
   }
+}
+
+function isPreloaderStillBlocking() {
+  if (window.__BRUTAL_PRELOAD_DONE === true) return false;
+  return Boolean(
+    document.getElementById('brutal-js-preloader') ||
+    document.getElementById('brutal-tape-spine-gate')
+  );
+}
+
+function waitUntilPreloaderDone() {
+  return new Promise(resolve => {
+    if (!isPreloaderStillBlocking()) {
+      resolve();
+      return;
+    }
+    const timer = setInterval(() => {
+      if (!isPreloaderStillBlocking()) {
+        clearInterval(timer);
+        resolve();
+      }
+    }, 80);
+  });
 }
 
 // ============================================================
@@ -974,6 +997,11 @@ function showLoginError(msg) {
 }
 
 async function startBiosBootSequence(options = {}) {
+  const forceRun = Boolean(options && options.forceAfterPreload);
+  if (!forceRun && isPreloaderStillBlocking()) {
+    await waitUntilPreloaderDone();
+  }
+
   clearBootTimers();
   const seqId = ++bootState.bootSeqId;
   bootState.biosBeepPlayed = false;
@@ -1378,7 +1406,7 @@ function bindBootScreenEvents() {
 
   document.getElementById('btn-reboot-bios')?.addEventListener('click', () => {
     window.playBiosPostBeep?.(880, 0.12);
-    startBiosBootSequence({ skip3d: true });
+    startBiosBootSequence({ skip3d: true, forceAfterPreload: true });
   });
 
   document.getElementById('sm-logoff')?.addEventListener('click', () => {
@@ -1403,16 +1431,10 @@ document.addEventListener('DOMContentLoaded', () => {
   bindBootScreenEvents();
   hookArchiveSyncLifecycle();
 
-  const startAfterGate = () => {
+  waitUntilPreloaderDone().then(() => {
     window.__ARCHIVE_GATE_DISMISSED = true;
-    startBiosBootSequence({ alreadyClicked: true });
-  };
-
-  if (typeof window.mountPreClickStartScreen === 'function') {
-    window.mountPreClickStartScreen(startAfterGate);
-  } else {
-    startAfterGate();
-  }
+    startBiosBootSequence({ alreadyClicked: true, forceAfterPreload: true });
+  });
 });
 
 window.runBootAnimation = window.runBootAnimation || function () {};
