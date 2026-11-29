@@ -5,7 +5,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootController = 'v2026.11.30-music-until-bios-end-verified';
+  window.__MOD_VERSIONS.bootController = 'v2026.11.30-preload-gated-forward-music';
 
   const SETUP_STORAGE_KEY = 'myarchive95_setup_v1';
   const RESPONSIVE_STYLE_ID = 'myarchive95-responsive-guard-style';
@@ -28,6 +28,8 @@
   let __postAnimSetupShown = false;
   let __postAnimSetupResumed = false;
   let __continueToBiosFn = null;
+  let __fallbackStartTimer = null;
+  let __preloaderPollTimer = null;
 
   function applyResponsiveViewportGuard() {
     if (document.getElementById(RESPONSIVE_STYLE_ID)) return;
@@ -183,6 +185,15 @@
     } catch {
       return false;
     }
+  }
+
+  function startForwardMusicSafely() {
+    __stageMusicStopped = false;
+    try {
+      if (typeof window.__startForwardMusicFor3dAnimation === 'function') {
+        window.__startForwardMusicFor3dAnimation();
+      }
+    } catch {}
   }
 
   // BIOS 화면이 끝난 뒤(스플래시/로그인 진입 시) 순방향 부팅 음악 정지
@@ -349,9 +360,8 @@
     __waitBootStarted = true;
     dismissPreClickStartScreen();
 
-    if (typeof window.__startForwardMusicFor3dAnimation === 'function') {
-      try { window.__startForwardMusicFor3dAnimation(); } catch {}
-    }
+    // 프리로더 종료 직후 순방향 음악 재생 시작
+    startForwardMusicSafely();
 
     const overlay = document.getElementById('os-boot-overlay');
     if (overlay) overlay.style.display = 'flex';
@@ -367,19 +377,80 @@
 
   window.__enterBootAfterStartClick = enterBootAfterStartClick;
 
-  function mountWaitScreenAfterPreload() {
+  function clearPreloadWatchTimers() {
+    if (__fallbackStartTimer) {
+      clearTimeout(__fallbackStartTimer);
+      __fallbackStartTimer = null;
+    }
+    if (__preloaderPollTimer) {
+      clearInterval(__preloaderPollTimer);
+      __preloaderPollTimer = null;
+    }
+  }
+
+  function startBootAfterPreloadConfirmed() {
+    clearPreloadWatchTimers();
     if (__firstScreenMounted || window.__ARCHIVE_LOGGED_IN || __waitBootStarted) return;
     __firstScreenMounted = true;
     enterBootAfterStartClick();
   }
 
-  window.__onBrutalPreloadReady = mountWaitScreenAfterPreload;
+  // 프리로더 쪽에서 호출하는 훅: 프리로더가 끝난 뒤 순방향 음악과 부팅 시퀀스를 시작
+  window.__onBrutalPreloadReady = function () {
+    window.__BRUTAL_PRELOAD_DONE = true;
+    startBootAfterPreloadConfirmed();
+  };
+
+  function getActivePreloaderElement() {
+    return (
+      document.getElementById('brutal-js-preloader') ||
+      document.querySelector('[data-preloader], .preloader, #preloader')
+    );
+  }
+
+  function startPreloaderCompletionWatcher() {
+    if (__preloaderPollTimer) return;
+    let sawPreloaderEl = Boolean(getActivePreloaderElement());
+
+    __preloaderPollTimer = setInterval(() => {
+      if (window.__ARCHIVE_LOGGED_IN || __waitBootStarted || __firstScreenMounted) {
+        clearPreloadWatchTimers();
+        return;
+      }
+
+      if (window.__BRUTAL_PRELOAD_DONE === true) {
+        startBootAfterPreloadConfirmed();
+        return;
+      }
+
+      const curPreloader = getActivePreloaderElement();
+      if (curPreloader) {
+        sawPreloaderEl = true;
+        return;
+      }
+
+      // 프리로더가 이미 생성되었다가 DOM에서 제거된 경우 완료로 간주
+      if (sawPreloaderEl) {
+        window.__BRUTAL_PRELOAD_DONE = true;
+        startBootAfterPreloadConfirmed();
+      }
+    }, 100);
+
+    // 프리로더가 아예 존재하지 않는 페이지 환경을 위한 안전 폴백
+    __fallbackStartTimer = setTimeout(() => {
+      if (!window.__ARCHIVE_LOGGED_IN && !__waitBootStarted && !__firstScreenMounted && !getActivePreloaderElement()) {
+        window.__BRUTAL_PRELOAD_DONE = true;
+        startBootAfterPreloadConfirmed();
+      }
+    }, 1800);
+  }
 
   function createControllerBiosWrapper(rawFn) {
     const wrapped = function (opts) {
       if (!window.__ARCHIVE_LOGGED_IN) {
         setPreLoginLock(true);
       }
+      startForwardMusicSafely();
       const overlay = document.getElementById('os-boot-overlay');
       if (overlay) overlay.style.display = 'flex';
       const mergedOpts = Object.assign({ alreadyClicked: true, autoStart: true }, opts || {});
@@ -394,6 +465,7 @@
       window.__origStartBiosBootSequence = window.startBiosBootSequence;
       window.startBiosBootSequence = createControllerBiosWrapper(window.__origStartBiosBootSequence);
       window.__runActualBiosSequence = function (opts) {
+        startForwardMusicSafely();
         const overlay = document.getElementById('os-boot-overlay');
         if (overlay) overlay.style.display = 'flex';
         const mergedOpts = Object.assign({ alreadyClicked: true, autoStart: true }, opts || {});
@@ -533,6 +605,13 @@
     }
   }
 
+  ['brutal:preload-done', 'brutal:preload-complete', 'preloader:complete', 'preloader:done'].forEach((evtName) => {
+    window.addEventListener(evtName, () => {
+      window.__BRUTAL_PRELOAD_DONE = true;
+      startBootAfterPreloadConfirmed();
+    }, { once: true });
+  });
+
   window.addEventListener('resize', syncViewportLayoutMetrics, { passive: true });
   window.addEventListener('orientationchange', syncViewportLayoutMetrics, { passive: true });
   if (window.visualViewport) {
@@ -550,10 +629,12 @@
     bindBiosAdvanceFallback();
     observeBiosEndAppearance();
 
-    const preloaderActive = Boolean(document.getElementById('brutal-js-preloader')) && !window.__BRUTAL_PRELOAD_DONE;
-    if (!preloaderActive) {
-      mountWaitScreenAfterPreload();
+    if (window.__BRUTAL_PRELOAD_DONE === true) {
+      startBootAfterPreloadConfirmed();
+      return;
     }
+
+    startPreloaderCompletionWatcher();
   });
 
   window.addEventListener('load', () => {
