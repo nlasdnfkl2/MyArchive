@@ -1,13 +1,17 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Logon, Signup, User Search, Sync & Boot Entry
+// (Icon Picker Popup + Expanded Pixel Avatar Library)
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootLogin = 'v2026.11.30-wait-preload-before-bios';
+window.__MOD_VERSIONS.bootLogin = 'v2026.11.30-avatar-popup-expanded';
 
 const SESSION_USER_KEY = 'myarchive95_current_user_v2';
 const USERS_CACHE_KEY = 'myarchive95_users_cache_v2';
 const LOGIN_RESPONSIVE_STYLE_ID = 'myarchive95-login-responsive-style';
+const AVATAR_POPUP_ID = 'win95-avatar-picker-popup';
+
+let activeAvatarPickerCtx = null;
 
 function applyLoginResponsiveStyle() {
   if (document.getElementById(LOGIN_RESPONSIVE_STYLE_ID)) return;
@@ -58,21 +62,123 @@ function applyLoginResponsiveStyle() {
       max-width: 100%;
       min-width: 0;
     }
-    #boot-stage-login .win95-avatar-grid,
-    #win95-account-settings-modal .win95-avatar-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
+
+    /* 아이콘 선택 트리거 버튼 + 팝업 목록 */
+    .win95-avatar-trigger-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       min-width: 0;
     }
-    #boot-stage-login .win95-avatar-choice,
-    #win95-account-settings-modal .win95-avatar-choice {
+    .win95-avatar-trigger-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      background: #c0c0c0;
+      color: #111111;
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-right: 2px solid #404040;
+      border-bottom: 2px solid #404040;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
       min-width: 0;
       max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
+    .win95-avatar-trigger-btn:active {
+      border-top: 2px solid #404040;
+      border-left: 2px solid #404040;
+      border-right: 2px solid #ffffff;
+      border-bottom: 2px solid #ffffff;
+    }
+
+    #${AVATAR_POPUP_ID} {
+      position: fixed;
+      z-index: 2147483645;
+      width: min(312px, calc(100vw - 16px));
+      background: #c0c0c0;
+      color: #111111;
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-right: 2px solid #404040;
+      border-bottom: 2px solid #404040;
+      box-shadow: 3px 3px 0 #000000;
+      display: none;
+      flex-direction: column;
+      max-height: min(360px, calc(var(--app-vh, 100vh) - 24px));
+    }
+    #${AVATAR_POPUP_ID}.open {
+      display: flex;
+    }
+    #${AVATAR_POPUP_ID} .av-pop-titlebar {
+      background: linear-gradient(90deg, #000080, #1084d0);
+      color: #ffffff;
+      padding: 4px 6px;
+      font-size: 0.74rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    #${AVATAR_POPUP_ID} .av-pop-close {
+      background: #c0c0c0;
+      color: #111111;
+      border-top: 1.5px solid #ffffff;
+      border-left: 1.5px solid #ffffff;
+      border-right: 1.5px solid #404040;
+      border-bottom: 1.5px solid #404040;
+      font-size: 0.68rem;
+      font-weight: 900;
+      padding: 0 5px;
+      cursor: pointer;
+    }
+    #${AVATAR_POPUP_ID} .av-pop-list {
+      padding: 6px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      background: #ffffff;
+      margin: 6px;
+      border-top: 2px solid #404040;
+      border-left: 2px solid #404040;
+      border-right: 2px solid #ffffff;
+      border-bottom: 2px solid #ffffff;
+    }
+    #${AVATAR_POPUP_ID} .av-pop-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+      padding: 5px 7px;
+      background: #ffffff;
+      color: #111111;
+      border: 1px dotted transparent;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    #${AVATAR_POPUP_ID} .av-pop-item:hover {
+      background: #f0f4ff;
+      border-color: #808080;
+    }
+    #${AVATAR_POPUP_ID} .av-pop-item.selected {
+      background: #000080;
+      color: #ffffff;
+    }
+    #${AVATAR_POPUP_ID} .av-pop-tag {
+      margin-left: auto;
+      font-size: 0.66rem;
+      opacity: 0.8;
+      font-family: Consolas, monospace;
+    }
+
     @media (max-width: 768px) {
       #boot-stage-login {
         padding: 8px !important;
@@ -110,10 +216,6 @@ function applyLoginResponsiveStyle() {
       }
     }
     @media (max-width: 480px) {
-      #boot-stage-login .win95-avatar-grid,
-      #win95-account-settings-modal .win95-avatar-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      }
       #boot-stage-login .win95-logon-actions,
       #win95-account-settings-modal .win95-logon-actions {
         flex-direction: column !important;
@@ -215,7 +317,7 @@ function waitUntilPreloaderDone() {
 }
 
 // ============================================================
-// 1995년 16색 도트 픽셀 SVG 아바타 라이브러리
+// 1995년 16색 도트 픽셀 SVG 아바타 라이브러리 (12종 확장)
 // ============================================================
 const PIXEL_AVATARS = {
   frog: `
@@ -265,16 +367,55 @@ const PIXEL_AVATARS = {
       <path fill="#000000" d="M7 1h2v3h1v1h4v2h-2v2h-1v2h1v3H9v-1H7v1H4v-3h1V9H4V7H2V5h4V4h1V1z"/>
       <path fill="#ffff00" d="M7 2h2v3h4v1h-2v2h-1v3h1v1H9v-1H7v1H5v-1h1V8H5V6H3V5h4V2z"/>
       <path fill="#808000" d="M9 5h4v1H9V5zm-1 5h2v2H8v-2z"/>
+    </svg>`,
+  cat: `
+    <svg class="pixel-avatar-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#000000" d="M3 2h2v2h6V2h2v3h1v7h-1v2H3v-2H2V5h1V2z"/>
+      <path fill="#ff9f43" d="M3 3h1v2h8V3h1v8H3V3z"/>
+      <path fill="#ffffff" d="M5 10h6v2H5v-2z"/>
+      <path fill="#000000" d="M5 6h2v2H5V6zm4 0h2v2H9V6zm-2 4h2v1H7v-1z"/>
+    </svg>`,
+  robot: `
+    <svg class="pixel-avatar-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#000000" d="M7 1h2v2h4v2h1v8H2V5h1V3h4V1z"/>
+      <path fill="#c0c0c0" d="M3 4h10v8H3V4z"/>
+      <path fill="#00ffff" d="M5 6h2v2H5V6zm4 0h2v2H9V6z"/>
+      <path fill="#ff4757" d="M5 9h6v2H5V9z"/>
+    </svg>`,
+  floppy: `
+    <svg class="pixel-avatar-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#000000" d="M2 2h10l2 2v10H2V2z"/>
+      <path fill="#000080" d="M3 3h8l2 2v8H3V3z"/>
+      <path fill="#ffffff" d="M5 3h5v4H5V3zm-1 7h8v3H4v-3z"/>
+      <path fill="#111111" d="M8 4h1v2H8V4z"/>
+    </svg>`,
+  heart: `
+    <svg class="pixel-avatar-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#000000" d="M3 2h3v1h2v-1h3v1h2v4h-1v2h-2v2H9v2H7v-2H5V9H3V7H2V3h1V2z"/>
+      <path fill="#ff2e63" d="M3 3h2v1h2v1h2V4h2V3h1v3h-1v2h-2v2H8v2H7v-2H5V8H3V6V3z"/>
+      <path fill="#ffffff" d="M4 4h1v2H4V4z"/>
+    </svg>`,
+  ghost: `
+    <svg class="pixel-avatar-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#000000" d="M5 1h6v1h2v2h1v10h-2v-1h-2v1H8v-1H6v1H4v-1H2V4h1V2h2V1z"/>
+      <path fill="#ffffff" d="M5 2h6v1h2v10h-1v-1h-2v1H8v-1H6v1H4v-1H3V4h1V3h1V2z"/>
+      <path fill="#000000" d="M5 5h2v2H5V5zm4 0h2v2H9V5z"/>
     </svg>`
 };
 
 const PIXEL_AVATAR_OPTIONS = [
-  { key: 'frog', label: '개구리' },
-  { key: 'user', label: '기본유저' },
-  { key: 'book', label: '도서' },
-  { key: 'headphone', label: '음악' },
-  { key: 'movie', label: '영상' },
-  { key: 'star', label: '별' }
+  { key: 'frog', label: '개구리', tag: 'SYSOP' },
+  { key: 'user', label: '기본유저', tag: 'USER' },
+  { key: 'cat', label: '고양이', tag: 'PET' },
+  { key: 'robot', label: '로봇', tag: 'BOT' },
+  { key: 'book', label: '도서', tag: 'BOOK' },
+  { key: 'headphone', label: '음악', tag: 'AUDIO' },
+  { key: 'movie', label: '영상', tag: 'FILM' },
+  { key: 'floppy', label: '디스켓', tag: 'DISK' },
+  { key: 'star', label: '별', tag: 'STAR' },
+  { key: 'heart', label: '하트', tag: 'LOVE' },
+  { key: 'ghost', label: '유령', tag: 'RETRO' },
+  { key: 'globe', label: '지구본', tag: 'NET' }
 ];
 
 const AVATAR_ALIAS_MAP = {
@@ -300,6 +441,11 @@ function normalizePixelAvatarKey(rawAvatar, role = 'user') {
   if (AVATAR_ALIAS_MAP[upperVal]) return AVATAR_ALIAS_MAP[upperVal];
   if (PIXEL_AVATARS[val]) return val;
   return normRole === 'public' ? 'globe' : ((normRole === 'owner' || normRole === 'admin') ? 'frog' : 'user');
+}
+
+function getAvatarLabel(key) {
+  const found = PIXEL_AVATAR_OPTIONS.find(o => o.key === key);
+  return found ? found.label : String(key || '기본유저');
 }
 
 function renderPixelAvatarHtml(rawAvatar, sizePx = 28, role = 'user') {
@@ -335,9 +481,113 @@ function formatRetroBio(rawBio, userObj = {}) {
 }
 
 window.PIXEL_AVATARS = PIXEL_AVATARS;
+window.PIXEL_AVATAR_OPTIONS = PIXEL_AVATAR_OPTIONS;
 window.normalizePixelAvatarKey = normalizePixelAvatarKey;
 window.renderPixelAvatarHtml = renderPixelAvatarHtml;
 window.formatRetroBio = formatRetroBio;
+
+// ============================================================
+// 아이콘 선택 팝업 + 목록 제어
+// ============================================================
+function ensureAvatarPickerPopup() {
+  applyLoginResponsiveStyle();
+  let pop = document.getElementById(AVATAR_POPUP_ID);
+  if (pop) return pop;
+
+  pop = document.createElement('div');
+  pop.id = AVATAR_POPUP_ID;
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', '로그인 아이콘 목록');
+  pop.innerHTML = `
+    <div class="av-pop-titlebar">
+      <span>아이콘 선택 목록 (${PIXEL_AVATAR_OPTIONS.length}종)</span>
+      <button type="button" class="av-pop-close" id="av-pop-close-btn">X</button>
+    </div>
+    <div class="av-pop-list" role="listbox"></div>
+  `;
+  (document.body || document.documentElement).appendChild(pop);
+
+  pop.querySelector('#av-pop-close-btn')?.addEventListener('click', e => {
+    e.stopPropagation();
+    closeAvatarPickerPopup();
+  });
+
+  document.addEventListener('click', e => {
+    const curPop = document.getElementById(AVATAR_POPUP_ID);
+    if (!curPop || !curPop.classList.contains('open')) return;
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    if (curPop.contains(target) || target.closest('[data-open-avatar-popup]')) return;
+    closeAvatarPickerPopup();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const curPop = document.getElementById(AVATAR_POPUP_ID);
+      if (curPop && curPop.classList.contains('open')) {
+        e.preventDefault();
+        closeAvatarPickerPopup();
+      }
+    }
+  });
+
+  return pop;
+}
+
+function closeAvatarPickerPopup() {
+  const pop = document.getElementById(AVATAR_POPUP_ID);
+  if (pop) pop.classList.remove('open');
+  activeAvatarPickerCtx = null;
+}
+
+function openAvatarPickerPopup(anchorEl, ctx) {
+  const pop = ensureAvatarPickerPopup();
+  activeAvatarPickerCtx = ctx;
+  const currentKey = normalizePixelAvatarKey(ctx?.getValue?.() || 'frog');
+  const listEl = pop.querySelector('.av-pop-list');
+
+  if (listEl) {
+    listEl.innerHTML = PIXEL_AVATAR_OPTIONS.map(opt => {
+      const isSel = opt.key === currentKey;
+      return `
+        <button type="button" class="av-pop-item ${isSel ? 'selected' : ''}" data-pick-avatar="${opt.key}" role="option" aria-selected="${isSel}">
+          ${renderPixelAvatarHtml(opt.key, 20)}
+          <span>${loginSafeEsc(opt.label)}</span>
+          <span class="av-pop-tag">${loginSafeEsc(opt.tag)}</span>
+        </button>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-pick-avatar]').forEach(itemBtn => {
+      itemBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        loginSafeTone('click');
+        const chosen = itemBtn.dataset.pickAvatar;
+        if (activeAvatarPickerCtx && typeof activeAvatarPickerCtx.onSelect === 'function') {
+          activeAvatarPickerCtx.onSelect(chosen);
+        }
+        closeAvatarPickerPopup();
+      });
+    });
+  }
+
+  pop.classList.add('open');
+
+  const rect = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : null;
+  const popWidth = Math.min(312, window.innerWidth - 16);
+  const popHeight = Math.min(340, window.innerHeight - 24);
+  if (rect) {
+    let left = rect.left;
+    if (left + popWidth > window.innerWidth - 8) left = Math.max(8, window.innerWidth - popWidth - 8);
+    let top = rect.bottom + 4;
+    if (top + popHeight > window.innerHeight - 8) top = Math.max(8, rect.top - popHeight - 4);
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  } else {
+    pop.style.left = '24px';
+    pop.style.top = '80px';
+  }
+}
 
 const DEFAULT_FALLBACK_USERS = [
   {
@@ -425,6 +675,7 @@ function clearSessionUser() {
 function logoutToLoginScreen() {
   loginSafeTone('click');
   clearSessionUser();
+  closeAvatarPickerPopup();
   const modal = document.getElementById('win95-account-settings-modal');
   if (modal) modal.remove();
   const sm = document.getElementById('start-menu');
@@ -526,6 +777,7 @@ window.setArchiveSyncStatus = setArchiveSyncStatus;
 function openAccountSettingsModal() {
   syncLoginViewportHeight();
   loginSafeTone('click');
+  closeAvatarPickerPopup();
   const prev = document.getElementById('win95-account-settings-modal');
   if (prev) prev.remove();
 
@@ -562,10 +814,14 @@ function openAccountSettingsModal() {
 
         ${!isPublic ? `
           <div class="win95-logon-grid">
-            <span class="win95-logon-label" style="align-self:start; padding-top:6px;">초상화:</span>
-            <div>
+            <span class="win95-logon-label">초상화:</span>
+            <div class="win95-avatar-trigger-row">
               <input type="hidden" id="acct-edit-avatar" value="${loginSafeEsc(curAvatar)}" />
-              <div id="acct-edit-avatar-grid" class="win95-avatar-grid" role="radiogroup"></div>
+              <button type="button" class="win95-avatar-trigger-btn" data-open-avatar-popup="acct" id="btn-acct-open-avatar-popup">
+                <span id="acct-avatar-btn-icon">${renderPixelAvatarHtml(curAvatar, 18)}</span>
+                <span id="acct-avatar-btn-label">${loginSafeEsc(getAvatarLabel(curAvatar))}</span>
+                <span>▼</span>
+              </button>
             </div>
 
             <label class="win95-logon-label" for="acct-edit-bio">한줄 소개:</label>
@@ -593,7 +849,10 @@ function openAccountSettingsModal() {
 
   document.body.appendChild(modal);
 
-  const closeModal = () => modal.remove();
+  const closeModal = () => {
+    closeAvatarPickerPopup();
+    modal.remove();
+  };
   modal.querySelector('#btn-acct-close-x')?.addEventListener('click', closeModal);
   modal.querySelector('#btn-acct-cancel')?.addEventListener('click', closeModal);
   modal.addEventListener('click', e => {
@@ -607,32 +866,27 @@ function openAccountSettingsModal() {
   });
 
   if (!isPublic) {
-    const paintAvatarGrid = () => {
+    const syncAcctAvatarTrigger = key => {
+      const norm = normalizePixelAvatarKey(key, curUser.role);
       const hidden = modal.querySelector('#acct-edit-avatar');
-      const grid = modal.querySelector('#acct-edit-avatar-grid');
       const prevBox = modal.querySelector('#acct-modal-avatar-preview');
-      if (!hidden || !grid) return;
-      const key = normalizePixelAvatarKey(hidden.value || curAvatar, curUser.role);
-      hidden.value = key;
-      if (prevBox) prevBox.innerHTML = renderPixelAvatarHtml(key, 32, curUser.role);
-      grid.innerHTML = PIXEL_AVATAR_OPTIONS.map(opt => {
-        const sel = opt.key === key;
-        return `
-          <button type="button" class="win95-avatar-choice ${sel ? 'selected' : ''}" data-acct-av="${opt.key}">
-            ${renderPixelAvatarHtml(opt.key, 18)}
-            <span>${opt.label}</span>
-          </button>
-        `;
-      }).join('');
-      grid.querySelectorAll('[data-acct-av]').forEach(b => {
-        b.addEventListener('click', () => {
-          loginSafeTone('click');
-          hidden.value = b.dataset.acctAv;
-          paintAvatarGrid();
-        });
-      });
+      const btnIcon = modal.querySelector('#acct-avatar-btn-icon');
+      const btnLabel = modal.querySelector('#acct-avatar-btn-label');
+      if (hidden) hidden.value = norm;
+      if (prevBox) prevBox.innerHTML = renderPixelAvatarHtml(norm, 32, curUser.role);
+      if (btnIcon) btnIcon.innerHTML = renderPixelAvatarHtml(norm, 18);
+      if (btnLabel) btnLabel.textContent = getAvatarLabel(norm);
     };
-    paintAvatarGrid();
+
+    modal.querySelector('#btn-acct-open-avatar-popup')?.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      loginSafeTone('click');
+      openAvatarPickerPopup(e.currentTarget, {
+        getValue: () => modal.querySelector('#acct-edit-avatar')?.value || curAvatar,
+        onSelect: chosen => syncAcctAvatarTrigger(chosen)
+      });
+    });
 
     modal.querySelector('#acct-edit-pin')?.addEventListener('input', e => {
       e.target.value = String(e.target.value || '').replace(/\D/g, '').slice(0, 4);
@@ -694,36 +948,37 @@ function openAccountSettingsModal() {
 window.openAccountSettingsModal = openAccountSettingsModal;
 
 // ============================================================
-// 회원가입 탭 도트 픽셀 아바타 선택기 렌더링
+// 회원가입 탭 아이콘 선택 버튼 + 팝업 목록 렌더링
 // ============================================================
 function renderSignupAvatarPicker() {
-  const grid = document.getElementById('signup-avatar-grid');
+  const host = document.getElementById('signup-avatar-grid');
   const hiddenInput = document.getElementById('signup-avatar');
-  if (!grid || !hiddenInput) return;
+  if (!host || !hiddenInput) return;
 
   const currentKey = normalizePixelAvatarKey(hiddenInput.value || 'frog');
   hiddenInput.value = currentKey;
 
-  grid.innerHTML = PIXEL_AVATAR_OPTIONS.map(opt => {
-    const selected = opt.key === currentKey;
-    return `
-      <button type="button"
-              class="win95-avatar-choice ${selected ? 'selected' : ''}"
-              data-avatar-key="${opt.key}"
-              role="radio"
-              aria-checked="${selected}"
-              title="${opt.label}">
-        ${renderPixelAvatarHtml(opt.key, 20)}
-        <span>${opt.label}</span>
+  host.innerHTML = `
+    <div class="win95-avatar-trigger-row">
+      <button type="button" class="win95-avatar-trigger-btn" data-open-avatar-popup="signup" id="btn-signup-open-avatar-popup">
+        <span id="signup-avatar-btn-icon">${renderPixelAvatarHtml(currentKey, 20)}</span>
+        <span id="signup-avatar-btn-label">${loginSafeEsc(getAvatarLabel(currentKey))}</span>
+        <span>▼</span>
       </button>
-    `;
-  }).join('');
+    </div>
+  `;
 
-  grid.querySelectorAll('.win95-avatar-choice').forEach(btn => {
-    btn.addEventListener('click', () => {
-      loginSafeTone('click');
-      hiddenInput.value = btn.dataset.avatarKey || 'frog';
-      renderSignupAvatarPicker();
+  host.querySelector('#btn-signup-open-avatar-popup')?.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    loginSafeTone('click');
+    openAvatarPickerPopup(e.currentTarget, {
+      getValue: () => hiddenInput.value || 'frog',
+      onSelect: chosen => {
+        const norm = normalizePixelAvatarKey(chosen);
+        hiddenInput.value = norm;
+        renderSignupAvatarPicker();
+      }
     });
   });
 }
@@ -942,6 +1197,7 @@ function setBootStage(stageName) {
 }
 
 function switchLoginTab(tabName) {
+  closeAvatarPickerPopup();
   const targetTab = tabName === 'signup' ? 'signup' : 'signin';
   bootState.loginTab = targetTab;
 
@@ -1047,6 +1303,7 @@ async function startBiosBootSequence(options = {}) {
 }
 
 function finishDesktopLogin(userObj) {
+  closeAvatarPickerPopup();
   bootState.bootSeqId += 1;
   clearBootTimers();
   document.getElementById('pre-click-start-hit-layer')?.remove();
