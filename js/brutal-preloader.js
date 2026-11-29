@@ -4,7 +4,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.brutalPreloader = 'v2026.11.30-tape-spine-gate';
+  window.__MOD_VERSIONS.brutalPreloader = 'v2026.11.30-forward-until-bios';
 
   const TARGET_AVG_MS = 3500, HOLD_MS = 1000, WAIT_SETUP_KEY = 'myarchive95_setup_v1';
   const LOADER_ID = 'brutal-js-preloader', STYLE_ID = 'brutal-js-preloader-style';
@@ -41,7 +41,7 @@
 
   let lastKey = '', bannerShown = false, powerOffQueued = false, done = false, started = false;
   let plannedMs = null, estimatedBootMs = TARGET_AVG_MS + HOLD_MS;
-  let rewindCtl = null, currentRatio = 0;
+  let forwardMusicCtl = null;
   let loaderSequenceStarted = false, tapeGateDismissed = false;
 
   let cachedRawBytes = null;
@@ -49,7 +49,7 @@
   const decodedBufferCache = new WeakMap();
   const reversedBufferCache = new WeakMap();
 
-  // 뒤로 감기 구간 동안 순방향 재생이 겹치지 않도록 잠금 플래그 관리
+  // 기존 boot-wait.js 등이 중복으로 음악을 트는 것을 방지하기 위한 점유 플래그
   window.__PRELOAD_REWIND_ACTIVE = true;
 
   const isSoundAllowed = () => {
@@ -60,22 +60,11 @@
     } catch { return true; }
   };
 
-  function releaseRewindLockOnly() {
+  // BIOS 화면이 끝날 때(스플래시/로그인 진입 시) 호출하여 순방향 음악을 최종 정지
+  function stopBootForwardMusic() {
     window.__PRELOAD_REWIND_ACTIVE = false;
-  }
-
-  function releaseRewindLockAndStartForward() {
-    window.__PRELOAD_REWIND_ACTIVE = false;
-    if (typeof window.__allowWaitForwardLoop === 'function') {
-      try { window.__allowWaitForwardLoop(); } catch {}
-    }
-  }
-
-  // 바이오스 화면 재생 시점에 호출하여 프리로더/대기 음악을 즉시 중단
-  function stopPreloaderAndWaitAudioForBios() {
-    window.__PRELOAD_REWIND_ACTIVE = false;
-    try { rewindCtl?.stop?.(); } catch {}
-    rewindCtl = null;
+    try { forwardMusicCtl?.stop?.(); } catch {}
+    forwardMusicCtl = null;
     try {
       if (typeof window.stopPreClickWaitAudio === 'function') {
         window.stopPreClickWaitAudio();
@@ -83,7 +72,8 @@
     } catch {}
   }
 
-  window.__stopWaitMusicForBios = stopPreloaderAndWaitAudioForBios;
+  window.__stopWaitMusicForBios = stopBootForwardMusic;
+  window.__stopBootForwardMusic = stopBootForwardMusic;
 
   // 경로 폴더명에 맞춘 로딩 라벨 생성 (예: game/sec-ret.js -> [GAME] game/sec-ret.js)
   function formatModuleLabel(filePath) {
@@ -102,7 +92,7 @@
 
     const trimmed = rawText.trim();
 
-    // 1) 공백/구분자로 나뉜 2진수 바이트 토큰(예: "01010100 01100101 ...")인지 판별
+    // 1) 공백/구분자로 나뉜 2진수 바이트 토큰 판별
     const tokens = trimmed.split(/[^01]+/).filter(Boolean);
     const nonBitOrSep = trimmed.replace(/[01\s]/g, '');
     if (tokens.length > 1 && tokens.every((t) => t.length <= 8) && nonBitOrSep.length === 0) {
@@ -113,7 +103,7 @@
       return bytes;
     }
 
-    // 2) Base64 문자열인지 판별 (순수 0/1 연속열이 아니고 Base64 문자셋 위주인 경우)
+    // 2) Base64 문자열 판별
     const compact = trimmed.replace(/\s+/g, '');
     const isPureBitStream = /^[01]+$/.test(compact);
     if (!isPureBitStream && /^[A-Za-z0-9+/=]+$/.test(compact)) {
@@ -226,7 +216,6 @@
     });
   }
 
-  // 비동기 순방향 버퍼 로드(test.txt 바이너리 디코딩 -> 실패 시 폴백)
   function loadTestTxtForwardBuffer(ctx) {
     const cached = decodedBufferCache.get(ctx);
     if (cached) return Promise.resolve(cached);
@@ -260,7 +249,6 @@
     return revBuf;
   }
 
-  // 동기 호출 호환용 순방향 버퍼
   function createNostalgicParodyForwardBuffer(ctx) {
     const cached = decodedBufferCache.get(ctx);
     if (cached && typeof cached.getChannelData === 'function') return cached;
@@ -269,7 +257,6 @@
     return synthesizeFallbackForwardBuffer(ctx);
   }
 
-  // 동기 호출 호환용 역재생 버퍼
   function createNostalgicParodyBuffer(ctx) {
     const fwdBuf = createNostalgicParodyForwardBuffer(ctx);
     return buildReversedBufferFromForward(ctx, fwdBuf);
@@ -364,27 +351,19 @@
     }
   }
 
-  // 진행률(0~1)을 0.5배 ~ 1.5배 역재생 속도로 변환
-  function computeRewindPlaybackRate(ratio) {
-    const p = Math.max(0, Math.min(1, ratio));
-    const rate = 0.5 + Math.pow(p, 1.15) * 1.0;
-    return Math.max(0.5, Math.min(1.5, rate));
-  }
-
-  // '달칵' 후 test.txt 음원을 0.5~1.5배 속도로 뒤로 감는 컨트롤러
-  function startRewindAudio(opts = {}) {
+  // '딸깍' 후 test.txt 음원을 순방향(1.0배속)으로 재생하며 BIOS 화면 종료 시점까지 유지
+  function startForwardMusicUntilBios(opts = {}) {
     const skipInitialClick = Boolean(opts && opts.skipInitialClick);
     window.__PRELOAD_REWIND_ACTIVE = true;
     ensureBinaryAudioBytes().catch(() => {});
 
-    if (rewindCtl || !isSoundAllowed()) {
-      if (!isSoundAllowed()) releaseRewindLockOnly();
-      return rewindCtl;
+    if (forwardMusicCtl || !isSoundAllowed()) {
+      return forwardMusicCtl;
     }
 
-    let ctx = null, src = null, filter = null, gain = null, stopped = false, rafAccel = 0, unlockBound = null, triggerSeq = 0;
+    let ctx = null, src = null, filter = null, gain = null, stopped = false, unlockBound = null, triggerSeq = 0;
 
-    const beginTapeRewind = () => {
+    const beginForwardPlayback = () => {
       if (stopped || !ctx || src) return;
       const seq = ++triggerSeq;
       window.__PRELOAD_REWIND_ACTIVE = true;
@@ -395,74 +374,54 @@
 
       loadTestTxtForwardBuffer(ctx).then((fwdBuf) => {
         if (stopped || seq !== triggerSeq || !ctx || src) return;
-        const revBuf = buildReversedBufferFromForward(ctx, fwdBuf);
-        const rewindStart = skipInitialClick
+        const playStart = skipInitialClick
           ? Math.max(ctx.currentTime + 0.01, clickAt)
-          : Math.max(ctx.currentTime + 0.02, clickAt + 0.11);
-        const initRate = computeRewindPlaybackRate(currentRatio);
+          : Math.max(ctx.currentTime + 0.02, clickAt + 0.14);
 
         src = ctx.createBufferSource();
-        src.buffer = revBuf;
+        src.buffer = fwdBuf;
         src.loop = true;
-        src.playbackRate.setValueAtTime(initRate, rewindStart);
+        src.playbackRate.setValueAtTime(1.0, playStart);
 
         filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(1600 + currentRatio * 1800, rewindStart);
-        filter.Q.setValueAtTime(1.1, rewindStart);
+        filter.frequency.setValueAtTime(3400, playStart);
+        filter.Q.setValueAtTime(0.85, playStart);
 
         gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.0002, rewindStart);
-        gain.gain.linearRampToValueAtTime(0.18, rewindStart + 0.05);
+        gain.gain.setValueAtTime(0.0002, playStart);
+        gain.gain.linearRampToValueAtTime(0.18, playStart + 0.08);
 
         src.connect(filter);
         filter.connect(gain);
         gain.connect(ctx.destination);
-        src.start(rewindStart);
-
-        const tickSpeed = () => {
-          if (stopped || !src || !ctx) return;
-          const p = Math.max(0, Math.min(1, currentRatio));
-          const speed = computeRewindPlaybackRate(p);
-          const cutoff = 1600 + p * 1800;
-          try {
-            src.playbackRate.setTargetAtTime(speed, ctx.currentTime, 0.04);
-            if (filter) filter.frequency.setTargetAtTime(cutoff, ctx.currentTime, 0.05);
-          } catch {}
-          rafAccel = requestAnimationFrame(tickSpeed);
-        };
-        rafAccel = requestAnimationFrame(tickSpeed);
+        src.start(playStart);
       }).catch(() => {});
     };
 
     try {
       ctx = getSharedAudioContext();
-      if (!ctx) {
-        releaseRewindLockOnly();
-        return null;
-      }
+      if (!ctx) return null;
       if (ctx.state === 'running') {
-        beginTapeRewind();
+        beginForwardPlayback();
       } else {
-        ctx.resume().then(() => { if (!stopped) beginTapeRewind(); }).catch(() => {});
+        ctx.resume().then(() => { if (!stopped) beginForwardPlayback(); }).catch(() => {});
         unlockBound = () => {
           if (stopped) return;
-          ctx.resume().then(() => { if (!stopped) beginTapeRewind(); }).catch(() => {});
+          ctx.resume().then(() => { if (!stopped) beginForwardPlayback(); }).catch(() => {});
         };
         window.addEventListener('pointerdown', unlockBound, { once: true, passive: true });
         window.addEventListener('keydown', unlockBound, { once: true, passive: true });
       }
     } catch {
-      releaseRewindLockOnly();
       return null;
     }
 
-    rewindCtl = {
+    forwardMusicCtl = {
       stop: () => {
         if (stopped) return;
         stopped = true;
         triggerSeq += 1;
-        if (rafAccel) cancelAnimationFrame(rafAccel);
         if (unlockBound) {
           window.removeEventListener('pointerdown', unlockBound);
           window.removeEventListener('keydown', unlockBound);
@@ -471,16 +430,19 @@
           if (ctx && gain) {
             const t = ctx.currentTime;
             gain.gain.cancelScheduledValues(t);
-            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value || 0.18), t);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
           }
-          try { src?.stop(); } catch {}
-          try { src?.disconnect(); filter?.disconnect(); gain?.disconnect(); } catch {}
+          setTimeout(() => {
+            try { src?.stop(); } catch {}
+            try { src?.disconnect(); filter?.disconnect(); gain?.disconnect(); } catch {}
+          }, 140);
         } catch {}
-        rewindCtl = null;
-        releaseRewindLockOnly();
+        forwardMusicCtl = null;
+        window.__PRELOAD_REWIND_ACTIVE = false;
       }
     };
-    return rewindCtl;
+    return forwardMusicCtl;
   }
 
   function getShuffledEntries() {
@@ -575,7 +537,7 @@
   }
 
   const buildTicker = (files) => {
-    const line = `MY-ARCHIVE 95 WIN95 PRELOADER ★ TEST.TXT BINARY REWIND ★ ${files.map(formatModuleLabel).join(' /// ')} ★ `;
+    const line = `MY-ARCHIVE 95 WIN95 PRELOADER ★ TEST.TXT AUDIO STREAM ★ ${files.map(formatModuleLabel).join(' /// ')} ★ `;
     return `<span class="brutal-ticker-msg">${line}</span><span class="brutal-ticker-msg">${line}</span>`;
   };
 
@@ -624,7 +586,8 @@
     const loaderEl = document.getElementById(LOADER_ID);
     loaderEl?.classList.remove('is-tape-gated');
 
-    startRewindAudio({ skipInitialClick: true });
+    // 클릭 직후 딸깍 사운드에 이어 순방향 오디오 시작 (BIOS 화면까지 유지)
+    startForwardMusicUntilBios({ skipInitialClick: true });
 
     if (!started) {
       started = true;
@@ -659,7 +622,7 @@
             </span>
             <div class="retro-tape-sticker-title">MY-ARCHIVE 95 — SYSTEM TAPE</div>
             <div class="retro-tape-sticker-sub">
-              <span>REWIND &amp; BOOT</span>
+              <span>PLAY &amp; BOOT</span>
               <span class="retro-tape-click-pill">CLICK TO INSERT</span>
             </div>
           </span>
@@ -704,7 +667,6 @@
 
   function updateProgress(ratio, file, idx, total) {
     const clamped = Math.max(0, Math.min(1, ratio));
-    currentRatio = clamped;
     const pct = Math.round(clamped * 100);
     const pctEl = document.getElementById('brutal-loader-pct');
     const fillEl = document.getElementById('brutal-loader-fill');
@@ -742,9 +704,7 @@
   function showComplete(count) {
     if (bannerShown) return;
     bannerShown = true;
-    currentRatio = 1;
-    rewindCtl?.stop?.();
-    releaseRewindLockOnly();
+    // 주의: 순방향 음악은 BIOS 화면이 끝날 때까지 계속 유지하므로 여기서 stop하지 않음
     document.getElementById('brutal-loader-card')?.classList.add('is-complete');
     const badge = document.getElementById('brutal-loader-badge');
     const pct = document.getElementById('brutal-loader-pct');
@@ -765,20 +725,25 @@
     }
   }
 
+  // 기존 CLICK TO RETRACE 대기 화면(mountPreClickStartScreen)을 건너뛰고 즉시 BIOS 부팅으로 직행
   function triggerNextScreen() {
     window.__BRUTAL_PRELOAD_DONE = true;
-    releaseRewindLockAndStartForward();
-    if (typeof window.__onBrutalPreloadReady === 'function') window.__onBrutalPreloadReady();
-    else if (typeof window.mountPreClickStartScreen === 'function' && typeof window.__enterBootAfterStartClick === 'function') {
-      window.mountPreClickStartScreen(window.__enterBootAfterStartClick);
+    // 기존 대기 화면 스크립트가 자동으로 띄워지는 것을 막기 위해 no-op 처리
+    window.mountPreClickStartScreen = function (cb) {
+      if (typeof cb === 'function') cb();
+    };
+
+    if (typeof window.__enterBootAfterStartClick === 'function') {
+      window.__enterBootAfterStartClick();
+    } else if (typeof window.__onBrutalPreloadReady === 'function') {
+      window.__onBrutalPreloadReady();
     }
   }
 
   function powerOffNow() {
     if (done) return;
     done = true;
-    rewindCtl?.stop?.();
-    releaseRewindLockOnly();
+    // 주의: 순방향 음악은 BIOS 화면까지 유지되므로 여기서 멈추지 않음
     const el = document.getElementById(LOADER_ID);
     if (!el) return triggerNextScreen();
 
