@@ -1,10 +1,10 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Pure Window Manager & Desktop Shell UI
-// (Multi-Window Focus/Drag, 6-Theme Engine, CRT, Widgets, Task Manager, Portfolio, SEC-RET, Utilities, Account/Logout & About/License)
+// (Folder Grouping, Compact Sync Status Icon, Jukebox Mini Tray Widget, Multi-Window & Theme Engine)
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.windowMgr = typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v2026.11.30-portrait-responsive-fix';
+window.__MOD_VERSIONS.windowMgr = typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v2026.11.30-clean-desktop-folders';
 
 const ALL_DESKTOP_THEMES = [
   'theme-teal',
@@ -19,6 +19,7 @@ const ALL_DESKTOP_THEMES = [
 const PORTFOLIO_VIRTUAL_URL = 'https://nlasdnfkl2.github.io/my-webpage/';
 const WM_RESPONSIVE_STYLE_ID = 'myarchive95-wm-responsive-style';
 const ACCOUNT_POPUP_ID = 'myarchive95-account-menu-popup';
+const JUKEBOX_WIDGET_ID = 'win95-mini-jukebox-widget';
 const SEC_RET_HOVER_DESC =
   'SEC-RET.EXE — 1초(SEC) 단위 턴제 체스·리턴(RET) 레트로 디펜스. 이동 칸과 분기점 능력(3회 다이스)만 선택하며 시간 역행·잔상 리턴을 활용합니다.';
 
@@ -104,15 +105,53 @@ function applyWindowManagerResponsiveStyle() {
       flex-shrink: 0;
       white-space: nowrap;
     }
+
+    /* 오른쪽 위 동기화 상태를 아이콘 전용 배지로 압축 */
+    #archive-sync-status,
+    #sync-status-pill,
+    .sync-status-pill,
+    [data-sync-status-badge] {
+      width: 24px !important;
+      min-width: 24px !important;
+      max-width: 24px !important;
+      height: 22px !important;
+      padding: 0 !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      overflow: hidden !important;
+      font-size: 0 !important;
+      gap: 0 !important;
+      cursor: help;
+    }
+    #archive-sync-status > *:not(.sync-icon-only):not(svg):not(.archive-sync-spin),
+    #sync-status-pill > *:not(.sync-icon-only):not(svg):not(.archive-sync-spin),
+    .sync-status-pill > *:not(.sync-icon-only):not(svg):not(.archive-sync-spin),
+    [data-sync-status-badge] > *:not(.sync-icon-only):not(svg):not(.archive-sync-spin) {
+      display: none !important;
+    }
+    #archive-sync-status .sync-icon-only,
+    #sync-status-pill .sync-icon-only,
+    .sync-status-pill .sync-icon-only,
+    [data-sync-status-badge] .sync-icon-only,
+    #archive-sync-status .archive-sync-spin,
+    #sync-status-pill .archive-sync-spin {
+      font-size: 13px !important;
+      line-height: 1 !important;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+    }
+
     .desktop-workspace {
       top: var(--menubar-bottom, 30px);
       height: calc(var(--app-vh, 100dvh) - var(--menubar-bottom, 30px) - 38px);
-      padding-top: 4px;
+      padding-top: 6px;
     }
     .desk-icon,
     .desktop-icon {
-      height: 86px !important;
-      max-height: 86px !important;
+      height: 84px !important;
+      max-height: 84px !important;
       align-self: start;
       justify-content: flex-start;
       overflow: hidden;
@@ -134,6 +173,144 @@ function applyWindowManagerResponsiveStyle() {
       line-height: 1.2;
       width: 100%;
     }
+    .wm-grouped-away {
+      display: none !important;
+    }
+
+    /* 폴더 내부 그리드 */
+    .wm-folder-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 10px 6px;
+      padding: 10px;
+      background: #ffffff;
+      border-top: 2px solid #808080;
+      border-left: 2px solid #808080;
+      border-right: 2px solid #ffffff;
+      border-bottom: 2px solid #ffffff;
+      min-height: 170px;
+      align-content: start;
+    }
+    .wm-folder-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 4px;
+      background: transparent;
+      border: 1px dotted transparent;
+      color: #111111;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-align: center;
+      word-break: keep-all;
+    }
+    .wm-folder-item:hover,
+    .wm-folder-item:focus {
+      background: #000080;
+      color: #ffffff;
+      border-color: #ffff00;
+      outline: none;
+    }
+    .wm-folder-item-art {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 우측 하단 별도 주크박스 미니 위젯 */
+    #${JUKEBOX_WIDGET_ID} {
+      position: fixed;
+      right: 10px;
+      bottom: 44px;
+      z-index: 2147483500;
+      width: 248px;
+      background: #c0c0c0;
+      color: #111111;
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-right: 2px solid #404040;
+      border-bottom: 2px solid #404040;
+      box-shadow: 3px 3px 0 #111111;
+      font-family: "DungGeunMo", "Galmuri11", "Fixedsys", monospace;
+      font-size: 0.75rem;
+      display: none;
+    }
+    #${JUKEBOX_WIDGET_ID}.open {
+      display: block;
+    }
+    #${JUKEBOX_WIDGET_ID} .jbw-titlebar {
+      background: linear-gradient(90deg, #000080, #1084d0);
+      color: #ffffff;
+      padding: 3px 6px;
+      font-weight: 900;
+      font-size: 0.72rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: move;
+      user-select: none;
+    }
+    #${JUKEBOX_WIDGET_ID} .jbw-lcd {
+      background: #0c1814;
+      color: #39ff14;
+      border-top: 2px solid #404040;
+      border-left: 2px solid #404040;
+      border-right: 2px solid #ffffff;
+      border-bottom: 2px solid #ffffff;
+      padding: 6px 8px;
+      margin: 6px 6px 5px;
+      font-family: Consolas, "DungGeunMo", monospace;
+    }
+    #${JUKEBOX_WIDGET_ID} .jbw-track {
+      font-size: 0.74rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #7dff6b;
+    }
+    #${JUKEBOX_WIDGET_ID} .jbw-sub {
+      font-size: 0.66rem;
+      color: #ffd83b;
+      margin-top: 2px;
+      display: flex;
+      justify-content: space-between;
+    }
+    #${JUKEBOX_WIDGET_ID} .jbw-controls {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 0 6px 6px;
+    }
+    #${JUKEBOX_WIDGET_ID} .jbw-btn {
+      background: #c0c0c0;
+      color: #111111;
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-right: 2px solid #404040;
+      border-bottom: 2px solid #404040;
+      padding: 4px 2px;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 900;
+      cursor: pointer;
+      text-align: center;
+    }
+    #${JUKEBOX_WIDGET_ID} .jbw-btn:active {
+      border-top: 2px solid #404040;
+      border-left: 2px solid #404040;
+      border-right: 2px solid #ffffff;
+      border-bottom: 2px solid #ffffff;
+    }
+    #${JUKEBOX_WIDGET_ID} .jbw-btn.accent {
+      background: #ffd83b;
+    }
+
     .floating-win {
       box-sizing: border-box;
       max-width: calc(100vw - 12px);
@@ -317,7 +494,6 @@ function applyWindowManagerResponsiveStyle() {
       font-weight: 900;
     }
 
-    /* 세로형(모바일/좁은 분할 창) 레이아웃 전환 */
     body.wm-portrait-mode .os-menubar,
     body.wm-portrait-mode .top-menubar {
       height: 28px;
@@ -412,6 +588,186 @@ function applyWindowManagerResponsiveStyle() {
   parent.appendChild(style);
 }
 
+// ============================================================
+// 0-A. 우측 상단 동기화 상태 아이콘 전용 압축 래퍼
+// ============================================================
+function renderSyncStatusIconOnly(state = 'done', detailText = '동기화 완료') {
+  const candidates = document.querySelectorAll(
+    '#archive-sync-status, #sync-status-pill, .sync-status-pill, [data-sync-status-badge]'
+  );
+  const iconMap = {
+    syncing: { symbol: '↻', color: '#0066cc', spin: true, label: detailText || '동기화 중' },
+    done: { symbol: '●', color: '#00a844', spin: false, label: detailText || '동기화 완료' },
+    error: { symbol: '▲', color: '#d63031', spin: false, label: detailText || '동기화 오류' },
+    offline: { symbol: '○', color: '#666666', spin: false, label: detailText || '오프라인 캐시' }
+  };
+  const cfg = iconMap[state] || iconMap.done;
+
+  candidates.forEach(el => {
+    el.title = cfg.label;
+    el.setAttribute('aria-label', cfg.label);
+    el.innerHTML = `<span class="sync-icon-only ${cfg.spin ? 'archive-sync-spin' : ''}" style="color:${cfg.color};font-weight:900;">${cfg.symbol}</span>`;
+  });
+}
+
+function installSyncStatusIconWrapper() {
+  renderSyncStatusIconOnly('done', '동기화 완료');
+  const origSetSync = window.setArchiveSyncStatus;
+  window.setArchiveSyncStatus = function (state, text) {
+    if (typeof origSetSync === 'function') {
+      try { origSetSync(state, text); } catch {}
+    }
+    renderSyncStatusIconOnly(state, text);
+  };
+}
+
+// ============================================================
+// 0-B. 우측 하단 'J' 트레이 아이콘 -> 별도 주크박스 미니 위젯
+// ============================================================
+function getJukeboxWidgetState() {
+  const titleEl = document.querySelector('#win-jukebox .jb-now-title, #jb-current-title, #jukebox-now-playing');
+  const audioEl = document.querySelector('#win-jukebox audio');
+  const trackName = (titleEl?.textContent || '').trim() || 'JUKEBOX 95 — 대기 중';
+  const isPlaying = audioEl ? !audioEl.paused : false;
+  return { trackName, isPlaying, audioEl };
+}
+
+function updateMiniJukeboxWidgetDisplay() {
+  const widget = document.getElementById(JUKEBOX_WIDGET_ID);
+  if (!widget) return;
+  const { trackName, isPlaying } = getJukeboxWidgetState();
+  const trackNode = widget.querySelector('.jbw-track');
+  const stateNode = widget.querySelector('.jbw-state');
+  const playBtn = widget.querySelector('[data-jbw-act="playpause"]');
+  if (trackNode) trackNode.textContent = trackName;
+  if (stateNode) stateNode.textContent = isPlaying ? '▶ PLAYING' : '■ READY';
+  if (playBtn) playBtn.textContent = isPlaying ? '❚❚' : '▶';
+}
+
+function ensureMiniJukeboxWidget() {
+  applyWindowManagerResponsiveStyle();
+  let widget = document.getElementById(JUKEBOX_WIDGET_ID);
+  if (widget) return widget;
+
+  widget = document.createElement('div');
+  widget.id = JUKEBOX_WIDGET_ID;
+  widget.innerHTML = `
+    <div class="jbw-titlebar">
+      <span style="display:flex;align-items:center;gap:5px;">
+        <span style="background:#ffd83b;color:#111;padding:0 4px;font-weight:900;">J</span>
+        <span>JUKEBOX MINI</span>
+      </span>
+      <div style="display:flex;gap:3px;">
+        <button type="button" data-jbw-act="expand" title="주크박스 본창 열기" style="background:#c0c0c0;color:#111;border:1px solid #fff;font-size:0.65rem;font-weight:900;padding:0 4px;cursor:pointer;">□</button>
+        <button type="button" data-jbw-act="close" title="위젯 닫기" style="background:#c0c0c0;color:#111;border:1px solid #fff;font-size:0.65rem;font-weight:900;padding:0 4px;cursor:pointer;">X</button>
+      </div>
+    </div>
+    <div class="jbw-lcd">
+      <div class="jbw-track">JUKEBOX 95 — 대기 중</div>
+      <div class="jbw-sub">
+        <span class="jbw-state">■ READY</span>
+        <span>STEREO 95</span>
+      </div>
+    </div>
+    <div class="jbw-controls">
+      <button type="button" class="jbw-btn" data-jbw-act="prev" title="이전 곡">|◀</button>
+      <button type="button" class="jbw-btn accent" data-jbw-act="playpause" title="재생 / 일시정지">▶</button>
+      <button type="button" class="jbw-btn" data-jbw-act="next" title="다음 곡">▶|</button>
+      <button type="button" class="jbw-btn" data-jbw-act="mood" title="무드 선곡">MOOD</button>
+    </div>
+  `;
+  (document.body || document.documentElement).appendChild(widget);
+
+  // 위젯 드래그 이동
+  const titlebar = widget.querySelector('.jbw-titlebar');
+  let dragging = false;
+  let sx = 0;
+  let sy = 0;
+  let origLeft = 0;
+  let origTop = 0;
+  titlebar?.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    dragging = true;
+    const rect = widget.getBoundingClientRect();
+    widget.style.right = 'auto';
+    widget.style.bottom = 'auto';
+    widget.style.left = `${rect.left}px`;
+    widget.style.top = `${rect.top}px`;
+    sx = e.clientX;
+    sy = e.clientY;
+    origLeft = rect.left;
+    origTop = rect.top;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const nextL = Math.max(4, Math.min(window.innerWidth - widget.offsetWidth - 4, origLeft + (e.clientX - sx)));
+    const nextT = Math.max(getTopMenubarBottom(), Math.min(window.innerHeight - widget.offsetHeight - 40, origTop + (e.clientY - sy)));
+    widget.style.left = `${nextL}px`;
+    widget.style.top = `${nextT}px`;
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+
+  widget.addEventListener('click', e => {
+    const btn = e.target.closest('[data-jbw-act]');
+    if (!btn) return;
+    const act = btn.dataset.jbwAct;
+    if (typeof playRetroTone === 'function') playRetroTone('click');
+
+    if (act === 'close') {
+      widget.classList.remove('open');
+      return;
+    }
+    if (act === 'expand') {
+      widget.classList.remove('open');
+      openWindow('win-jukebox');
+      return;
+    }
+    if (act === 'mood') {
+      if (window.Win95Widgets?.openMoodMusic) window.Win95Widgets.openMoodMusic();
+      else openWindow('win-mood');
+      return;
+    }
+
+    const { audioEl } = getJukeboxWidgetState();
+    if (act === 'playpause') {
+      const jbPlayBtn = document.querySelector('#win-jukebox #btn-jb-play, #win-jukebox [data-jb-action="play"]');
+      if (jbPlayBtn) {
+        jbPlayBtn.click();
+      } else if (audioEl) {
+        if (audioEl.paused) audioEl.play().catch(() => {});
+        else audioEl.pause();
+      } else {
+        openWindow('win-jukebox');
+      }
+      setTimeout(updateMiniJukeboxWidgetDisplay, 80);
+    } else if (act === 'prev') {
+      document.querySelector('#win-jukebox #btn-jb-prev, #win-jukebox [data-jb-action="prev"]')?.click();
+      setTimeout(updateMiniJukeboxWidgetDisplay, 80);
+    } else if (act === 'next') {
+      document.querySelector('#win-jukebox #btn-jb-next, #win-jukebox [data-jb-action="next"]')?.click();
+      setTimeout(updateMiniJukeboxWidgetDisplay, 80);
+    }
+  });
+
+  setInterval(() => {
+    if (widget.classList.contains('open')) updateMiniJukeboxWidgetDisplay();
+  }, 1000);
+
+  return widget;
+}
+
+function toggleMiniJukeboxWidget() {
+  const widget = ensureMiniJukeboxWidget();
+  const willOpen = !widget.classList.contains('open');
+  widget.classList.toggle('open', willOpen);
+  if (willOpen) {
+    updateMiniJukeboxWidgetDisplay();
+    if (typeof playRetroTone === 'function') playRetroTone('open');
+  } else if (typeof playRetroTone === 'function') {
+    playRetroTone('close');
+  }
+}
+
 function syncWindowManagerViewportHeight() {
   applyWindowManagerResponsiveStyle();
   const isPortrait = isPortraitOrCompactViewport();
@@ -426,7 +782,6 @@ function syncWindowManagerViewportHeight() {
   document.documentElement.style.setProperty('--menubar-bottom', `${getTopMenubarBottom()}px`);
 }
 
-// 가로 스크롤되는 상단 메뉴바에서도 드롭다운이 잘리지 않도록 fixed 위치 보정
 function positionOpenMenubarDropdowns() {
   const menubarBottom = getTopMenubarBottom();
   document.querySelectorAll('.menu-item-wrap.open .menu-dropdown').forEach(dd => {
@@ -446,7 +801,7 @@ document.addEventListener('click', () => {
 });
 
 // ============================================================
-// 0. 계정 전환 / 로그아웃 상태 관리 & 팝업 메뉴
+// 0-C. 계정 전환 / 로그아웃 상태 관리 & 팝업 메뉴
 // ============================================================
 const ACCOUNT_TRIGGER_SELECTOR =
   '[data-current-user], #current-user-label, #current-user-name, #user-badge, .current-user-name, .user-badge-name, [data-account-trigger], .account-chip, .user-pill';
@@ -640,7 +995,6 @@ document.addEventListener('click', e => {
 
   const pop = document.getElementById(ACCOUNT_POPUP_ID);
 
-  // 1) 기존 메뉴/모달 또는 팝업 내 '로그아웃' / '계정 전환' 버튼 처리
   const actionBtn = target.closest('button, a, [role="menuitem"], .menu-item');
   if (actionBtn) {
     const txt = (actionBtn.textContent || '').trim();
@@ -675,7 +1029,6 @@ document.addEventListener('click', e => {
     }
   }
 
-  // 2) 계정명 요소 클릭 시 계정 팝업 토글
   const accountTrigger = target.closest(ACCOUNT_TRIGGER_SELECTOR);
   if (accountTrigger && (!pop || !pop.contains(accountTrigger))) {
     e.preventDefault();
@@ -684,13 +1037,11 @@ document.addEventListener('click', e => {
     return;
   }
 
-  // 3) 바깥 클릭 시 계정 팝업 닫기
   if (pop && pop.classList.contains('open') && !pop.contains(target)) {
     pop.classList.remove('open');
   }
 }, true);
 
-// 구버전 HTML data-win-title에 이모지가 남아 있어도 작업표시줄에는 95년 규격 텍스트만 표시
 function sanitizeRetroWindowTitle(rawTitle) {
   return String(rawTitle || '')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '')
@@ -699,7 +1050,6 @@ function sanitizeRetroWindowTitle(rawTitle) {
     .trim();
 }
 
-// 닫힌 창(최소화 제외) 내부의 미디어(audio, video, iframe) 재생 중단
 function stopMediaInClosedWindow(winEl) {
   if (!winEl) return;
 
@@ -727,7 +1077,6 @@ function stopMediaInClosedWindow(winEl) {
   window.dispatchEvent(new CustomEvent('window:closed', { detail: { id: winEl.id, element: winEl } }));
 }
 
-// 닫혔다가 다시 열리는 창의 suspended iframe src 복원
 function restoreMediaInOpenedWindow(winEl) {
   if (!winEl) return;
 
@@ -743,7 +1092,6 @@ function restoreMediaInOpenedWindow(winEl) {
   });
 }
 
-// 상단 메뉴바 및 하단 작업표시줄 영역을 고려한 뷰포트 내 창 위치/크기 보정
 function clampWindowToViewport(winEl) {
   if (!winEl) return;
   syncWindowManagerViewportHeight();
@@ -937,7 +1285,6 @@ function enableWindowDrag(winEl) {
   window.addEventListener('touchend', onEnd);
 }
 
-// 창 컨트롤 버튼([_], [X]) 전역 위임
 document.addEventListener('click', e => {
   const ctrlBtn = e.target.closest('[data-action][data-target]');
   if (!ctrlBtn) return;
@@ -1279,7 +1626,7 @@ window.addEventListener('window:closed', ev => {
 });
 
 // ============================================================
-// 3. 바탕화면 위젯·정보 아이콘 자동 생성 & 상단 메뉴 항목 연결
+// 3. 바탕화면 폴더 그룹화 + 핵심 아이콘만 남기기
 // ============================================================
 function getRecycleBinIconSvg(hasItems) {
   return hasItems
@@ -1305,6 +1652,15 @@ function getRecycleBinIconSvg(hasItems) {
       </svg>`;
 }
 
+function getWin95FolderIconSvg(accentColor = '#ffd83b') {
+  return `
+    <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+      <path d="M3 7h9l2 3h15v16H3z" fill="${accentColor}" stroke="#111111" stroke-width="2"/>
+      <rect x="4" y="11" width="24" height="2" fill="#ffffff" opacity="0.75"/>
+      <rect x="3" y="13" width="26" height="13" fill="${accentColor}" stroke="#111111" stroke-width="2"/>
+    </svg>`;
+}
+
 function refreshRecycleBinDesktopIcon() {
   const iconEl = document.getElementById('icon-recycle-bin');
   if (!iconEl) return;
@@ -1317,6 +1673,118 @@ function refreshRecycleBinDesktopIcon() {
 }
 
 window.addEventListener('recyclebin:changed', refreshRecycleBinDesktopIcon);
+
+const DESKTOP_FOLDER_GROUPS = [
+  {
+    id: 'folder-media-studio',
+    winId: 'win-folder-media',
+    label: '음악·감상',
+    accent: '#48dbfb',
+    items: [
+      { id: 'icon-jukebox', label: '주크박스 95', action: () => openWindow('win-jukebox') },
+      { id: 'icon-cdplayer', label: 'CD Player', action: () => (window.Win95Widgets?.openCdPlayer ? window.Win95Widgets.openCdPlayer() : openWindow('win-jukebox')) },
+      { id: 'icon-mood-music', label: 'Mood Music AI', action: () => (window.Win95Widgets?.openMoodMusic ? window.Win95Widgets.openMoodMusic() : openWindow('win-mood')) },
+      { id: 'icon-mood', label: '기분별 명작 추천', action: () => openWindow('win-mood') },
+      { id: 'icon-visualizer', label: '오디오 비주얼라이저', action: () => openWindow('win-visualizer') }
+    ]
+  },
+  {
+    id: 'folder-archive-tools',
+    winId: 'win-folder-archive',
+    label: '기록·탐색',
+    accent: '#ffd83b',
+    items: [
+      { id: 'icon-timeline', label: '감상 연대기', action: () => openWindow('win-timeline') },
+      { id: 'icon-calendar', label: '월력·기념일', action: () => openWindow('win-calendar') },
+      { id: 'icon-stamp', label: '인장·가계부', action: () => openWindow('win-stamp') },
+      { id: 'icon-mailbox', label: '전자 우체통', action: () => openWindow('win-mailbox') },
+      { id: 'icon-memo', label: '간이 메모장', action: () => openWindow('win-memo') },
+      { id: 'icon-graph', label: '연관어 망 분석', action: () => openWindow('win-graph') },
+      { id: 'icon-ocean', label: '정보바다 탐색기', action: () => openWindow('win-ocean') }
+    ]
+  },
+  {
+    id: 'folder-arcade-zone',
+    winId: 'win-folder-arcade',
+    label: '오락·퀴즈',
+    accent: '#ff6b81',
+    items: [
+      { id: 'icon-gamepack', label: '오락실 95', action: () => openWindow('win-gamepack') },
+      { id: 'icon-quiz', label: '기억력 퀴즈 95', action: () => openWindow('win-quiz') },
+      { id: 'icon-sec-ret', label: 'SEC-RET.EXE', action: () => openSecRetWindow() }
+    ]
+  },
+  {
+    id: 'folder-system-utils',
+    winId: 'win-folder-system',
+    label: '시스템·도구',
+    accent: '#a3e635',
+    items: [
+      { id: 'icon-clock', label: 'Clock 95', action: () => window.Win95Widgets?.openClock?.() },
+      { id: 'icon-print95', label: 'PRINT95.EXE', action: () => window.openPrint95Window?.() },
+      { id: 'icon-setup-backup', label: 'SETUP.EXE', action: () => window.openSetupBackupWindow?.() },
+      { id: 'icon-portfolio', label: '포트폴리오', action: () => openPortfolioWindow(false) },
+      { id: 'icon-about-license', label: '제작자 · 라이선스', action: () => openAboutAndLicenseWindow('creator') }
+    ]
+  }
+];
+
+function openDesktopFolderWindow(group) {
+  if (!group) return;
+  let winEl = document.getElementById(group.winId);
+  if (!winEl) {
+    winEl = document.createElement('div');
+    winEl.id = group.winId;
+    winEl.className = 'floating-win';
+    winEl.dataset.winTitle = `C:\\DESKTOP\\${group.label}`;
+    winEl.dataset.dynamic = 'true';
+
+    winEl.innerHTML = `
+      <div class="win-titlebar draggable">
+        <div class="win-title-left" style="display:flex;align-items:center;gap:6px;">
+          <span style="display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;">${getWin95FolderIconSvg(group.accent)}</span>
+          <span>C:\\DESKTOP\\${group.label}</span>
+        </div>
+        <div class="win-ctrl-btns">
+          <button type="button" class="win-ctrl-btn" data-action="minimize" data-target="${group.winId}" title="최소화">_</button>
+          <button type="button" class="win-ctrl-btn" data-action="close" data-target="${group.winId}" title="닫기">X</button>
+        </div>
+      </div>
+      <div class="win-body" style="padding:8px;">
+        <div class="wm-folder-grid"></div>
+        <div style="margin-top:6px;font-size:0.72rem;color:#333;font-weight:800;display:flex;justify-content:space-between;">
+          <span>${group.resolvedItems.length}개 항목</span>
+          <span>MY-ARCHIVE 95 FOLDER</span>
+        </div>
+      </div>
+    `;
+
+    const grid = winEl.querySelector('.wm-folder-grid');
+    group.resolvedItems.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wm-folder-item';
+      btn.innerHTML = `
+        <span class="wm-folder-item-art">${item.svg}</span>
+        <span>${item.label}</span>
+      `;
+      btn.addEventListener('click', () => {
+        if (typeof playRetroTone === 'function') playRetroTone('open');
+        item.action();
+      });
+      grid.appendChild(btn);
+    });
+
+    (document.getElementById('dynamic-windows-container') || document.body).appendChild(winEl);
+    const bounds = getWindowCoordinateBounds(winEl);
+    const initLeft = Math.max(16, Math.round((window.innerWidth - Math.min(430, window.innerWidth - 28)) / 2));
+    const initTop = Math.max(bounds.minTop + 12, Math.min(bounds.maxTop, Math.round((bounds.viewportHeight - 320) / 2) - bounds.parentTop));
+    winEl.style.cssText = `width:min(430px, calc(100vw - 24px)); left:${initLeft}px; top:${initTop}px;`;
+    enableWindowDrag(winEl);
+  }
+
+  openWindow(group.winId);
+}
 
 function injectDesktopWidgetIcons() {
   const sampleIcon =
@@ -1341,158 +1809,123 @@ function injectDesktopWidgetIcons() {
         <path fill="#00f5d4" d="M4 13h3v1H4v-1zm5 0h3v1H9v-1z"/>
       </svg>`;
 
-  const binInitialCount = (window.RecycleBinApp?.getItems?.() || []).length;
+  const fallbackSvgs = {
+    'icon-cdplayer': `
+      <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+        <circle cx="16" cy="17" r="11" fill="#e4e4e4" stroke="#111111" stroke-width="2"/>
+        <polygon points="16,17 9,10 14,7" fill="#48dbfb"/>
+        <polygon points="16,17 23,24 18,27" fill="#ff9ff3"/>
+        <circle cx="16" cy="17" r="4" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+        <path d="M21 4h6v10h-2V7h-2v8a2.5 2.5 0 1 1-2-2.4V4z" fill="#111111"/>
+      </svg>`,
+    'icon-mood-music': `
+      <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="4" y="5" width="24" height="22" fill="#ffd83b" stroke="#111111" stroke-width="2"/>
+        <circle cx="11" cy="13" r="2" fill="#111111"/>
+        <circle cx="21" cy="13" r="2" fill="#111111"/>
+        <path d="M10 19q6 5 12 0" fill="none" stroke="#111111" stroke-width="2"/>
+        <path d="M23 3h6v8h-2V5h-2v6a2 2 0 1 1-2-2V3z" fill="#ff2e55"/>
+      </svg>`,
+    'icon-clock': `
+      <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="4" y="4" width="24" height="24" fill="#ffd83b" stroke="#111111" stroke-width="2"/>
+        <rect x="7" y="7" width="18" height="18" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+        <rect x="15" y="9" width="2" height="8" fill="#111111"/>
+        <rect x="15" y="15" width="7" height="2" fill="#d63031"/>
+      </svg>`,
+    'icon-sec-ret': secRetHeroSvg,
+    'icon-print95': `
+      <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="8" y="3" width="16" height="8" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+        <rect x="4" y="10" width="24" height="12" fill="#c0c0c0" stroke="#111111" stroke-width="2"/>
+        <rect x="21" y="13" width="3" height="3" fill="#00cc44"/>
+        <rect x="8" y="18" width="16" height="11" fill="#fffef7" stroke="#111111" stroke-width="2"/>
+        <rect x="11" y="21" width="10" height="1.5" fill="#111111"/>
+        <rect x="11" y="24" width="7" height="1.5" fill="#111111"/>
+      </svg>`,
+    'icon-setup-backup': `
+      <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="4" y="4" width="24" height="24" fill="#008080" stroke="#111111" stroke-width="2"/>
+        <rect x="8" y="4" width="16" height="9" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+        <rect x="17" y="6" width="4" height="5" fill="#111111"/>
+        <rect x="7" y="16" width="18" height="10" fill="#ffe600" stroke="#111111" stroke-width="1.5"/>
+        <rect x="10" y="19" width="12" height="2" fill="#111111"/>
+        <rect x="10" y="22" width="8" height="2" fill="#000080"/>
+      </svg>`,
+    'icon-about-license': `
+      <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="5" y="3" width="22" height="26" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+        <rect x="5" y="3" width="22" height="6" fill="#000080"/>
+        <rect x="9" y="13" width="14" height="2" fill="#111111"/>
+        <rect x="9" y="17" width="14" height="2" fill="#111111"/>
+        <rect x="9" y="21" width="9" height="2" fill="#008080"/>
+        <rect x="20" y="20" width="4" height="5" fill="#ffd83b" stroke="#111111" stroke-width="1"/>
+      </svg>`
+  };
 
-  const widgetDefs = [
-    {
-      id: 'icon-cdplayer',
-      label: 'CD Player',
-      svg: `
-        <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
-          <circle cx="16" cy="17" r="11" fill="#e4e4e4" stroke="#111111" stroke-width="2"/>
-          <polygon points="16,17 9,10 14,7" fill="#48dbfb"/>
-          <polygon points="16,17 23,24 18,27" fill="#ff9ff3"/>
-          <circle cx="16" cy="17" r="4" fill="#ffffff" stroke="#111111" stroke-width="2"/>
-          <path d="M21 4h6v10h-2V7h-2v8a2.5 2.5 0 1 1-2-2.4V4z" fill="#111111"/>
-        </svg>`,
-      onOpen: () => {
-        if (window.Win95Widgets?.openCdPlayer) window.Win95Widgets.openCdPlayer();
-        else openWindow('win-jukebox');
-      }
-    },
-    {
-      id: 'icon-mood-music',
-      label: 'Mood Music AI',
-      svg: `
-        <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
-          <rect x="4" y="5" width="24" height="22" fill="#ffd83b" stroke="#111111" stroke-width="2"/>
-          <circle cx="11" cy="13" r="2" fill="#111111"/>
-          <circle cx="21" cy="13" r="2" fill="#111111"/>
-          <path d="M10 19q6 5 12 0" fill="none" stroke="#111111" stroke-width="2"/>
-          <path d="M23 3h6v8h-2V5h-2v6a2 2 0 1 1-2-2V3z" fill="#ff2e55"/>
-        </svg>`,
-      onOpen: () => {
-        if (window.Win95Widgets?.openMoodMusic) window.Win95Widgets.openMoodMusic();
-        else openWindow('win-mood');
-      }
-    },
-    {
-      id: 'icon-clock',
-      label: 'Clock 95',
-      svg: `
-        <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
-          <rect x="4" y="4" width="24" height="24" fill="#ffd83b" stroke="#111111" stroke-width="2"/>
-          <rect x="7" y="7" width="18" height="18" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
-          <rect x="15" y="9" width="2" height="8" fill="#111111"/>
-          <rect x="15" y="15" width="7" height="2" fill="#d63031"/>
-        </svg>`,
-      onOpen: () => {
-        if (window.Win95Widgets?.openClock) window.Win95Widgets.openClock();
-      }
-    },
-    {
-      id: 'icon-sec-ret',
-      label: 'SEC-RET.EXE',
-      title: SEC_RET_HOVER_DESC,
-      hoverTooltip: true,
-      svg: secRetHeroSvg,
-      onOpen: () => {
-        openSecRetWindow();
-      }
-    },
-    {
-      id: 'icon-print95',
-      label: 'PRINT95.EXE',
-      title: 'PRINT95.EXE — 도트 매트릭스·A4·인덱스 카드 감상 기록 인쇄 미리보기',
-      svg: `
-        <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
-          <rect x="8" y="3" width="16" height="8" fill="#ffffff" stroke="#111111" stroke-width="2"/>
-          <rect x="4" y="10" width="24" height="12" fill="#c0c0c0" stroke="#111111" stroke-width="2"/>
-          <rect x="21" y="13" width="3" height="3" fill="#00cc44"/>
-          <rect x="8" y="18" width="16" height="11" fill="#fffef7" stroke="#111111" stroke-width="2"/>
-          <rect x="11" y="21" width="10" height="1.5" fill="#111111"/>
-          <rect x="11" y="24" width="7" height="1.5" fill="#111111"/>
-        </svg>`,
-      onOpen: () => {
-        if (typeof window.openPrint95Window === 'function') window.openPrint95Window();
-      }
-    },
-    {
-      id: 'icon-setup-backup',
-      label: 'SETUP.EXE',
-      title: 'SETUP.EXE — 감상 기록 JSON / CSV / Markdown 데이터 백업 마법사',
-      svg: `
-        <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
-          <rect x="4" y="4" width="24" height="24" fill="#008080" stroke="#111111" stroke-width="2"/>
-          <rect x="8" y="4" width="16" height="9" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
-          <rect x="17" y="6" width="4" height="5" fill="#111111"/>
-          <rect x="7" y="16" width="18" height="10" fill="#ffe600" stroke="#111111" stroke-width="1.5"/>
-          <rect x="10" y="19" width="12" height="2" fill="#111111"/>
-          <rect x="10" y="22" width="8" height="2" fill="#000080"/>
-        </svg>`,
-      onOpen: () => {
-        if (typeof window.openSetupBackupWindow === 'function') window.openSetupBackupWindow();
-      }
-    },
-    {
-      id: 'icon-recycle-bin',
-      label: binInitialCount > 0 ? `RECYCLE.BIN (${binInitialCount})` : 'RECYCLE.BIN',
-      title: 'RECYCLE.BIN — 삭제한 감상 기록 임시 보관 및 복원·영구 비우기',
-      svg: getRecycleBinIconSvg(binInitialCount > 0),
-      onOpen: () => {
-        if (typeof window.openRecycleBinWindow === 'function') window.openRecycleBinWindow();
-      }
-    },
-    {
-      id: 'icon-about-license',
-      label: '제작자 · 라이선스',
-      svg: `
-        <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
-          <rect x="5" y="3" width="22" height="26" fill="#ffffff" stroke="#111111" stroke-width="2"/>
-          <rect x="5" y="3" width="22" height="6" fill="#000080"/>
-          <rect x="9" y="13" width="14" height="2" fill="#111111"/>
-          <rect x="9" y="17" width="14" height="2" fill="#111111"/>
-          <rect x="9" y="21" width="9" height="2" fill="#008080"/>
-          <rect x="20" y="20" width="4" height="5" fill="#ffd83b" stroke="#111111" stroke-width="1"/>
-        </svg>`,
-      onOpen: () => {
-        openAboutAndLicenseWindow('creator');
-      }
-    }
-  ];
+  // 기존 HTML 정적 아이콘들을 추출해 폴더 안에 흡수하고 바탕화면에서는 숨김
+  const allDomIcons = Array.from(iconContainer.querySelectorAll('.desk-icon, .desktop-icon, button, a'));
+  const findDomIconByIdOrLabel = (id, label) => {
+    const byId = document.getElementById(id);
+    if (byId && iconContainer.contains(byId)) return byId;
+    const norm = label.replace(/\s+/g, '').toUpperCase();
+    return allDomIcons.find(el => (el.textContent || '').replace(/\s+/g, '').toUpperCase() === norm) || null;
+  };
 
-  // 기존 HTML 정적 아이콘과 라벨이 겹치는 위젯은 중복 생성하지 않음 (예: SEC-RET.EXE)
-  const existingLabels = new Set(
-    Array.from(iconContainer.querySelectorAll('.desk-icon, .desktop-icon, button, a')).map(node =>
-      (node.textContent || '').replace(/\s+/g, '').toUpperCase()
-    )
-  );
-
-  widgetDefs.forEach(def => {
-    if (document.getElementById(def.id)) return;
-    const normLabel = def.label.replace(/\(\d+\)/, '').replace(/\s+/g, '').toUpperCase();
-    if (existingLabels.has(normLabel)) return;
-
-    const el = document.createElement(sampleTag);
-    if (sampleTag === 'button') el.type = 'button';
-    el.id = def.id;
-    el.className = sampleClass;
-    if (def.title) el.title = def.title;
-    el.innerHTML = `
-      <span class="desktop-icon-art">${def.svg}</span>
-      <span class="desktop-icon-label">${def.label}</span>
-    `;
-    if (def.hoverTooltip) {
-      el.addEventListener('pointerenter', e => positionSecRetHoverTooltip(e.clientX, e.clientY));
-      el.addEventListener('pointermove', e => positionSecRetHoverTooltip(e.clientX, e.clientY));
-      el.addEventListener('pointerleave', hideSecRetHoverTooltip);
-    }
-    el.addEventListener('click', () => {
-      if (typeof playRetroTone === 'function') playRetroTone('open');
-      def.onOpen();
+  DESKTOP_FOLDER_GROUPS.forEach(group => {
+    group.resolvedItems = [];
+    group.items.forEach(item => {
+      const domEl = findDomIconByIdOrLabel(item.id, item.label);
+      let svgHtml = fallbackSvgs[item.id] || getWin95FolderIconSvg(group.accent);
+      if (domEl) {
+        const art = domEl.querySelector('.desk-icon-box, .desktop-icon-art, svg');
+        if (art) {
+          svgHtml = art.tagName.toLowerCase() === 'svg' ? art.outerHTML : art.innerHTML;
+        }
+        domEl.classList.add('wm-grouped-away');
+      }
+      group.resolvedItems.push({
+        ...item,
+        svg: svgHtml
+      });
     });
-    iconContainer.appendChild(el);
+
+    if (!document.getElementById(group.id)) {
+      const folderBtn = document.createElement(sampleTag);
+      if (sampleTag === 'button') folderBtn.type = 'button';
+      folderBtn.id = group.id;
+      folderBtn.className = sampleClass;
+      folderBtn.title = `${group.label} (${group.resolvedItems.length}개 항목)`;
+      folderBtn.innerHTML = `
+        <span class="desktop-icon-art">${getWin95FolderIconSvg(group.accent)}</span>
+        <span class="desktop-icon-label">${group.label}</span>
+      `;
+      folderBtn.addEventListener('click', () => {
+        if (typeof playRetroTone === 'function') playRetroTone('open');
+        openDesktopFolderWindow(group);
+      });
+      iconContainer.appendChild(folderBtn);
+    }
   });
+
+  // 바탕화면에 직접 남기는 단 하나의 유틸리티 아이콘: 휴지통(RECYCLE.BIN)
+  if (!document.getElementById('icon-recycle-bin')) {
+    const binInitialCount = (window.RecycleBinApp?.getItems?.() || []).length;
+    const binBtn = document.createElement(sampleTag);
+    if (sampleTag === 'button') binBtn.type = 'button';
+    binBtn.id = 'icon-recycle-bin';
+    binBtn.className = sampleClass;
+    binBtn.title = 'RECYCLE.BIN — 삭제한 감상 기록 임시 보관 및 복원';
+    binBtn.innerHTML = `
+      <span class="desktop-icon-art">${getRecycleBinIconSvg(binInitialCount > 0)}</span>
+      <span class="desktop-icon-label">${binInitialCount > 0 ? `RECYCLE.BIN (${binInitialCount})` : 'RECYCLE.BIN'}</span>
+    `;
+    binBtn.addEventListener('click', () => {
+      if (typeof playRetroTone === 'function') playRetroTone('open');
+      window.openRecycleBinWindow?.();
+    });
+    iconContainer.appendChild(binBtn);
+  }
 }
 
 function injectAboutMenuItems() {
@@ -1665,6 +2098,7 @@ if (window.visualViewport) {
 
 document.addEventListener('DOMContentLoaded', () => {
   syncWindowManagerViewportHeight();
+  installSyncStatusIconWrapper();
   ensureAccountPopup();
   applyDesktopPreferences();
   injectDesktopWidgetIcons();
@@ -1678,7 +2112,6 @@ document.addEventListener('DOMContentLoaded', () => {
   updateTaskbarClock();
   setInterval(updateTaskbarClock, 15000);
 
-  // 바탕화면 테마 전환
   document.querySelectorAll('[data-theme-opt]').forEach(btn => {
     btn.addEventListener('click', () => {
       applyTheme(btn.dataset.themeOpt, true);
@@ -1686,7 +2119,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // CRT 스캔라인 토글 (메뉴 버튼 및 체크박스 겸용)
   document.getElementById('mnu-toggle-crt')?.addEventListener('click', () => {
     const prefs = loadLocalCache(STORAGE_KEYS.PREFS, { theme: 'teal', crt: false, soundEnabled: true });
     prefs.crt = !prefs.crt;
@@ -1703,7 +2135,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof playRetroTone === 'function') playRetroTone('click');
   });
 
-  // 8비트 효과음 음소거 토글
   document.getElementById('mnu-toggle-sound')?.addEventListener('click', () => {
     const prefs = loadLocalCache(STORAGE_KEYS.PREFS, { theme: 'teal', crt: false, soundEnabled: true });
     prefs.soundEnabled = prefs.soundEnabled === false ? true : false;
@@ -1714,10 +2145,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // BSOD 테스트
   document.getElementById('mnu-trigger-bsod')?.addEventListener('click', triggerBsodEasterEgg);
 
-  // 각 프로그램 창 열기 런처 바인딩 (바탕화면 아이콘, 상단 메뉴, 시작 메뉴)
   const bindLauncher = (selectors, winId) => {
     selectors.forEach(sel => {
       document.getElementById(sel)?.addEventListener('click', () => openWindow(winId));
@@ -1730,11 +2159,21 @@ document.addEventListener('DOMContentLoaded', () => {
   bindLauncher(['icon-timeline', 'mnu-open-timeline', 'sm-timeline'], 'win-timeline');
   bindLauncher(['icon-stamp', 'mnu-open-stamp', 'sm-stamp'], 'win-stamp');
   bindLauncher(['icon-mailbox', 'mnu-open-mailbox', 'sm-mailbox'], 'win-mailbox');
-  bindLauncher(['icon-jukebox', 'mnu-open-jukebox', 'tray-jukebox-mini'], 'win-jukebox');
+  bindLauncher(['icon-jukebox', 'mnu-open-jukebox'], 'win-jukebox');
   bindLauncher(['icon-visualizer', 'mnu-open-visualizer'], 'win-visualizer');
   bindLauncher(['icon-gamepack', 'mnu-open-gamepack'], 'win-gamepack');
 
-  // 유틸리티 런처 바인딩 (PRINT95.EXE, RECYCLE.BIN, SETUP.EXE)
+  // 오른쪽 아래 'J' 트레이 아이콘 클릭 시 별도의 미니 주크박스 위젯 열기
+  const trayJukeboxBtn = document.getElementById('tray-jukebox-mini');
+  if (trayJukeboxBtn) {
+    trayJukeboxBtn.title = '주크박스 미니 위젯 열기/닫기';
+    trayJukeboxBtn.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleMiniJukeboxWidget();
+    });
+  }
+
   ['mnu-open-print95', 'sm-print95'].forEach(sel => {
     const el = document.getElementById(sel);
     if (el && !el.dataset.bound) {
@@ -1759,7 +2198,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 위젯 런처 바인딩 (CD Player, Mood Music AI, Clock 95, Calendar 95 + 작업표시줄 시계 클릭 연동)
   ['mnu-open-cdplayer', 'sm-cdplayer'].forEach(sel => {
     document.getElementById(sel)?.addEventListener('click', () => {
       window.Win95Widgets?.openCdPlayer?.();
@@ -1915,7 +2353,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-// 전역 창 관리자 API 노출
 window.focusWindow = focusWindow;
 window.openWindow = openWindow;
 window.closeWindow = closeWindow;
@@ -1933,3 +2370,4 @@ window.clampWindowToViewport = clampWindowToViewport;
 window.applyAccountSwitch = applyAccountSwitch;
 window.openAccountSwitcherModalOrPrompt = openAccountSwitcherModalOrPrompt;
 window.performAccountLogout = performAccountLogout;
+window.toggleMiniJukeboxWidget = toggleMiniJukeboxWidget;
