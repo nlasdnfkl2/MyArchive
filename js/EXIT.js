@@ -1,13 +1,14 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — EXIT 비상구: 네오 브루탈리즘 도서관 관리자 시선 월드
-// File: exit-librarian-world.js
+// File: EXIT.js
 // Flow: Bottom-Right EXIT Icon -> Neo-Brutalist Librarian 3D World
-//       (Mouse Move + Drag Look) -> Click CRT Monitor -> Return to OS
+//       (Mouse Move + Drag Look + Indistinct Crowd/Noise/Clatter Audio)
+//       -> Click CRT Monitor -> Return to OS
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.exitLibrarianWorld = 'v2026.11.30-neobrutalist-librarian-cam';
+  window.__MOD_VERSIONS.exitLibrarianWorld = 'v2026.11.30-neobrutalist-librarian-cam-ambient';
 
   const EXIT_ICON_ID = 'myarchive95-exit-emergency-icon';
   const EXIT_STAGE_ID = 'myarchive95-exit-librarian-stage';
@@ -15,6 +16,244 @@
 
   let __threePromise = null;
   let __activeSession = null;
+
+  function isWorldSoundEnabled() {
+    if (typeof window.__WIN95_SOUND_ENABLED === 'boolean') return window.__WIN95_SOUND_ENABLED;
+    try {
+      const raw = localStorage.getItem('myarchive95_setup_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.sound === 'boolean') return parsed.sound;
+      }
+    } catch {}
+    return true;
+  }
+
+  // 현실 세계 환경음: 노이즈 + 알아들을 수 없는 말소리(웅얼거림) + 물건 부딪히는 백색소음
+  function createLibrarianAmbientAudio() {
+    let ctx = null;
+    let masterGain = null;
+    let clatterTimer = null;
+    let murmurTimer = null;
+    let mutedByUser = false;
+    let stopped = false;
+
+    const ensureContext = () => {
+      if (stopped) return null;
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        ctx = new AudioCtx();
+        masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        masterGain.connect(ctx.destination);
+      }
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    };
+
+    const createNoiseBuffer = (audioCtx, seconds = 2.0, type = 'white') => {
+      const len = Math.max(1, Math.floor(audioCtx.sampleRate * seconds));
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      let lastOut = 0;
+
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        if (type === 'brown') {
+          lastOut = (lastOut + 0.03 * white) / 1.03;
+          data[i] = lastOut * 3.2;
+        } else if (type === 'pink') {
+          lastOut = lastOut * 0.92 + white * 0.18;
+          data[i] = lastOut;
+        } else {
+          data[i] = white;
+        }
+      }
+      return buf;
+    };
+
+    // 1) 백색/브라운 룸 노이즈 바닥 깔기
+    const setupRoomNoise = (audioCtx) => {
+      const roomBuf = createNoiseBuffer(audioCtx, 3.0, 'brown');
+      const src = audioCtx.createBufferSource();
+      src.buffer = roomBuf;
+      src.loop = true;
+
+      const lowpass = audioCtx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.setValueAtTime(520, audioCtx.currentTime);
+
+      const roomGain = audioCtx.createGain();
+      roomGain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+
+      src.connect(lowpass);
+      lowpass.connect(roomGain);
+      roomGain.connect(masterGain);
+      src.start();
+    };
+
+    // 2) 알아들을 수 없는 사람들 말소리(포먼트 변조된 웅얼거림)
+    const triggerIndistinctMurmur = () => {
+      if (stopped || mutedByUser || !isWorldSoundEnabled()) return;
+      const audioCtx = ensureContext();
+      if (!audioCtx || !masterGain) return;
+
+      const now = audioCtx.currentTime;
+      const dur = 0.55 + Math.random() * 1.15;
+      const murmurBuf = createNoiseBuffer(audioCtx, dur + 0.2, 'pink');
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = murmurBuf;
+
+      // 말소리 대역(320Hz~1400Hz)을 천천히 흔들어 자음/모음 형태만 흐릿하게 생성
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      const baseFreq = 360 + Math.random() * 520;
+      bp.frequency.setValueAtTime(baseFreq, now);
+      bp.frequency.linearRampToValueAtTime(baseFreq + (Math.random() * 260 - 130), now + dur * 0.5);
+      bp.frequency.linearRampToValueAtTime(340 + Math.random() * 420, now + dur);
+      bp.Q.setValueAtTime(2.6 + Math.random() * 2.2, now);
+
+      const env = audioCtx.createGain();
+      const peak = 0.065 + Math.random() * 0.075;
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(peak, now + Math.min(0.18, dur * 0.3));
+      env.gain.setValueAtTime(peak * 0.85, now + dur * 0.65);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      src.connect(bp);
+      bp.connect(env);
+      env.connect(masterGain);
+      src.start(now);
+      src.stop(now + dur + 0.05);
+    };
+
+    // 3) 물건 부딪히는 백색소음 느낌의 타격/마찰 노이즈
+    const triggerObjectClatter = () => {
+      if (stopped || mutedByUser || !isWorldSoundEnabled()) return;
+      const audioCtx = ensureContext();
+      if (!audioCtx || !masterGain) return;
+
+      const now = audioCtx.currentTime;
+      const hits = Math.random() < 0.35 ? 2 : 1; // 겹쳐서 부딪히는 느낌
+
+      for (let h = 0; h < hits; h++) {
+        const offset = h * (0.045 + Math.random() * 0.065);
+        const burstDur = 0.035 + Math.random() * 0.075;
+        const burstBuf = createNoiseBuffer(audioCtx, burstDur + 0.03, 'white');
+
+        const src = audioCtx.createBufferSource();
+        src.buffer = burstBuf;
+
+        // 백색소음 기반 필터링으로 책·카트·블록 부딪힘 질감 연출
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = Math.random() < 0.5 ? 'bandpass' : 'highpass';
+        filter.frequency.setValueAtTime(750 + Math.random() * 1900, now + offset);
+        filter.Q.setValueAtTime(1.1 + Math.random() * 2.4, now + offset);
+
+        const gain = audioCtx.createGain();
+        const vol = 0.14 + Math.random() * 0.18;
+        gain.gain.setValueAtTime(0.0001, now + offset);
+        gain.gain.linearRampToValueAtTime(vol, now + offset + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + burstDur);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+        src.start(now + offset);
+        src.stop(now + offset + burstDur + 0.02);
+      }
+    };
+
+    const scheduleLoops = () => {
+      const scheduleNextMurmur = () => {
+        if (stopped) return;
+        const delayMs = 320 + Math.random() * 680;
+        murmurTimer = setTimeout(() => {
+          triggerIndistinctMurmur();
+          scheduleNextMurmur();
+        }, delayMs);
+      };
+
+      const scheduleNextClatter = () => {
+        if (stopped) return;
+        const delayMs = 450 + Math.random() * 1350;
+        clatterTimer = setTimeout(() => {
+          triggerObjectClatter();
+          scheduleNextClatter();
+        }, delayMs);
+      };
+
+      scheduleNextMurmur();
+      scheduleNextClatter();
+    };
+
+    const applyGainState = () => {
+      if (!ctx || !masterGain || stopped) return;
+      const active = !mutedByUser && isWorldSoundEnabled();
+      const target = active ? 0.85 : 0.0001;
+      try {
+        masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.08);
+      } catch {}
+    };
+
+    const start = () => {
+      if (stopped) return;
+      if (!isWorldSoundEnabled()) return;
+      const audioCtx = ensureContext();
+      if (!audioCtx || !masterGain) return;
+      setupRoomNoise(audioCtx);
+      applyGainState();
+      triggerIndistinctMurmur();
+      triggerObjectClatter();
+      scheduleLoops();
+    };
+
+    const setMuted = (mute) => {
+      mutedByUser = Boolean(mute);
+      if (!mutedByUser && isWorldSoundEnabled()) {
+        const audioCtx = ensureContext();
+        if (audioCtx && masterGain && masterGain.numberOfInputs === 0) {
+          setupRoomNoise(audioCtx);
+          scheduleLoops();
+        }
+      }
+      applyGainState();
+      return !mutedByUser;
+    };
+
+    const stop = () => {
+      stopped = true;
+      if (murmurTimer) {
+        clearTimeout(murmurTimer);
+        murmurTimer = null;
+      }
+      if (clatterTimer) {
+        clearTimeout(clatterTimer);
+        clatterTimer = null;
+      }
+      if (ctx) {
+        try {
+          masterGain?.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03);
+        } catch {}
+        setTimeout(() => {
+          try { ctx.close(); } catch {}
+          ctx = null;
+          masterGain = null;
+        }, 90);
+      }
+    };
+
+    return {
+      start,
+      stop,
+      setMuted,
+      isMuted: () => mutedByUser
+    };
+  }
 
   function loadThree() {
     if (window.THREE) return Promise.resolve(window.THREE);
@@ -123,6 +362,13 @@
         flex-wrap: wrap;
         pointer-events: none;
       }
+      .nb-lib-top-right {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        pointer-events: auto;
+      }
       .nb-lib-badge {
         background: #ffffff;
         color: #111111;
@@ -137,6 +383,21 @@
       .nb-lib-badge--hot {
         background: #ff2a85;
         color: #ffffff;
+      }
+      .nb-lib-audio-btn {
+        background: #39ff14;
+        color: #111111;
+        border: 3px solid #111111;
+        box-shadow: 5px 5px 0 #111111;
+        padding: 7px 11px;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 900;
+        cursor: pointer;
+      }
+      .nb-lib-audio-btn.is-muted {
+        background: #d0d0d0;
+        color: #333333;
       }
       .nb-lib-hud-bottom {
         position: fixed;
@@ -256,7 +517,6 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 
-    // 브루탈리즘 두꺼운 테두리 및 오프셋 블록
     ctx.fillStyle = accent;
     ctx.fillRect(14, 14, width - 28, 28);
     ctx.strokeStyle = fg;
@@ -289,7 +549,6 @@
     ctx.fillStyle = '#008080';
     ctx.fillRect(0, 0, 512, 384);
 
-    // 축소된 Win95 데스크톱 모티프
     ctx.fillStyle = '#c0c0c0';
     ctx.fillRect(0, 344, 512, 40);
     ctx.fillStyle = '#111111';
@@ -357,7 +616,6 @@
 
     const outlineMat = new THREE.LineBasicMaterial({ color: 0x111111 });
 
-    // 과장된 체크무늬/격자 도서관 바닥
     const floorGeo = new THREE.BoxGeometry(120, 1, 120);
     const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, flatShading: true });
     addBrutalMesh(THREE, scene, floorGeo, floorMat, [0, -0.5, 0], null, null, outlineMat);
@@ -366,7 +624,6 @@
     gridHelper.position.y = 0.02;
     scene.add(gridHelper);
 
-    // 도서관 관리자 책상 (전경 중앙 앞쪽)
     const deskMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, roughness: 0.5, flatShading: true });
     const deskTopGeo = new THREE.BoxGeometry(11.5, 0.7, 5.2);
     addBrutalMesh(THREE, scene, deskTopGeo, deskMat, [0, 3.2, 2.2], null, null, outlineMat);
@@ -379,7 +636,6 @@
       [5.1, 1.6, 4.3]
     ].forEach((p) => addBrutalMesh(THREE, scene, legGeo, deskMat, p, null, null, outlineMat));
 
-    // 복귀용 3D CRT 모니터 그룹 (클릭 타겟)
     const monitorGroup = new THREE.Group();
     monitorGroup.position.set(0, 5.15, 1.8);
     monitorGroup.rotation.y = 0.08;
@@ -429,7 +685,6 @@
       m.userData.isReturnMonitor = true;
     });
 
-    // 책상 위 과장된 도서 더미 & 스탬프 블록
     const bookColors = [0xff2a85, 0x39ff14, 0x7b2cbf, 0xff6b00, 0x00f0ff];
     for (let i = 0; i < 7; i++) {
       const bMat = new THREE.MeshStandardMaterial({
@@ -449,7 +704,6 @@
       );
     }
 
-    // 거대한 네오 브루탈리즘 서가 & 과장된 KDC 라벨들
     const shelfSpecs = [
       { x: -15, z: -9, rotY: 0.45, title: 'KDC 020 문헌정보', accent: '#ff2a85', bg: '#ffffff' },
       { x: 0, z: -15, rotY: 0, title: 'KDC 370 교육·사서', accent: '#39ff14', bg: '#111111', fg: '#39ff14' },
@@ -470,7 +724,6 @@
         flatShading: true
       });
 
-      // 과장된 높이의 서가 기둥과 선반
       addBrutalMesh(THREE, shelfGroup, new THREE.BoxGeometry(0.6, 16, 2.8), frameMat, [-3.8, 8, 0], null, null, outlineMat);
       addBrutalMesh(THREE, shelfGroup, new THREE.BoxGeometry(0.6, 16, 2.8), frameMat, [3.8, 8, 0], null, null, outlineMat);
 
@@ -498,7 +751,6 @@
         }
       }
 
-      // 서가 상단 브루탈리즘 간판
       const signTex = makeBrutalSignTexture(THREE, {
         title: spec.title,
         subtitle: `OVERSEER RACK #0${sIdx + 1}`,
@@ -510,7 +762,6 @@
       addBrutalMesh(THREE, shelfGroup, new THREE.BoxGeometry(7.8, 2.2, 0.4), signMat, [0, 17.2, 0.8], null, null, outlineMat);
     });
 
-    // 공간에 떠다니는 과장된 브루탈리즘 장식 블록(대출증/태그/큐브)
     const floatingProps = [];
     for (let i = 0; i < 18; i++) {
       const isOcta = i % 3 === 0;
@@ -553,6 +804,10 @@
     window.removeEventListener('keydown', session.onKeyDown);
 
     try {
+      session.ambientAudio?.stop();
+    } catch {}
+
+    try {
       session.renderer?.dispose();
     } catch {}
 
@@ -576,16 +831,24 @@
 
     document.getElementById(EXIT_STAGE_ID)?.remove();
 
+    const ambientAudio = createLibrarianAmbientAudio();
+    ambientAudio.start();
+
     const stageEl = document.createElement('div');
     stageEl.id = EXIT_STAGE_ID;
     stageEl.innerHTML = `
       <div class="nb-lib-hud-top">
         <div class="nb-lib-badge">
           <div>[EXIT // LIBRARIAN OVERSEER WORLD]</div>
-          <div style="font-size:11px; color:#333;">네오 브루탈리즘 도서관 관리자 시선 — 과장된 열람·서가 시점</div>
+          <div style="font-size:11px; color:#333;">네오 브루탈리즘 도서관 관리자 시선 — 노이즈·웅얼거림·물건 부딪힘 음향</div>
         </div>
-        <div class="nb-lib-badge nb-lib-badge--hot" id="nb-lib-target-status">
-          TARGET: 책상 위 CRT 모니터를 클릭해 OS로 복귀
+        <div class="nb-lib-top-right">
+          <button type="button" class="nb-lib-audio-btn" id="nb-lib-audio-toggle">
+            NOISE / MURMUR: ON
+          </button>
+          <div class="nb-lib-badge nb-lib-badge--hot" id="nb-lib-target-status">
+            TARGET: 책상 위 CRT 모니터를 클릭해 OS로 복귀
+          </div>
         </div>
       </div>
 
@@ -604,10 +867,26 @@
     `;
     document.body.appendChild(stageEl);
 
+    const audioToggleBtn = document.getElementById('nb-lib-audio-toggle');
+    if (audioToggleBtn) {
+      if (!isWorldSoundEnabled()) {
+        audioToggleBtn.textContent = 'NOISE / MURMUR: MUTED';
+        audioToggleBtn.classList.add('is-muted');
+      }
+      audioToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const nextUnmuted = !ambientAudio.isMuted();
+        ambientAudio.setMuted(!nextUnmuted);
+        audioToggleBtn.textContent = nextUnmuted ? 'NOISE / MURMUR: ON' : 'NOISE / MURMUR: OFF';
+        audioToggleBtn.classList.toggle('is-muted', !nextUnmuted);
+      });
+    }
+
     requestAnimationFrame(() => stageEl.classList.add('is-visible'));
 
     const THREE = await loadThree().catch(() => null);
     if (!THREE) {
+      ambientAudio.stop();
       stageEl.remove();
       setExitIconVisibleInWorld(false);
       return;
@@ -627,7 +906,6 @@
 
     const worldRefs = buildNeoBrutalistLibrarianScene(THREE, scene);
 
-    // 도서관 관리자 시점(높은 책상 뒤 시선)
     const baseCamPos = new THREE.Vector3(0, 7.35, 7.6);
     camera.position.copy(baseCamPos);
 
@@ -731,7 +1009,6 @@
         pitch -= dy * 0.0045;
         pitch = Math.max(-0.85, Math.min(0.75, pitch));
       } else {
-        // 드래그하지 않을 때도 마우스 이동에 따른 부드러운 시선 패럴랙스
         hoverYawOffset = -nx * 0.28;
         hoverPitchOffset = -ny * 0.16;
       }
@@ -806,6 +1083,7 @@
     __activeSession = {
       stageEl,
       renderer,
+      ambientAudio,
       rafId: 0,
       onResize,
       onKeyDown
