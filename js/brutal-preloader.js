@@ -4,10 +4,11 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.brutalPreloader = 'v2026.11.26-fast-path-labels';
+  window.__MOD_VERSIONS.brutalPreloader = 'v2026.11.30-tape-spine-gate';
 
   const TARGET_AVG_MS = 3500, HOLD_MS = 1000, WAIT_SETUP_KEY = 'myarchive95_setup_v1';
   const LOADER_ID = 'brutal-js-preloader', STYLE_ID = 'brutal-js-preloader-style';
+  const TAPE_GATE_ID = 'brutal-tape-spine-gate', TAPE_FADE_MS = 420;
   const BINARY_AUDIO_URL = './test.txt';
   const START_TS = performance.now();
 
@@ -41,6 +42,7 @@
   let lastKey = '', bannerShown = false, powerOffQueued = false, done = false, started = false;
   let plannedMs = null, estimatedBootMs = TARGET_AVG_MS + HOLD_MS;
   let rewindCtl = null, currentRatio = 0;
+  let loaderSequenceStarted = false, tapeGateDismissed = false;
 
   let cachedRawBytes = null;
   let audioLoadPromise = null;
@@ -276,6 +278,16 @@
   window.createNostalgicParodyForwardBuffer = createNostalgicParodyForwardBuffer;
   window.loadTestTxtForwardBuffer = loadTestTxtForwardBuffer;
 
+  function getSharedAudioContext() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    try {
+      return typeof window.getWaitAudioContext === 'function' ? window.getWaitAudioContext() : new AudioCtx();
+    } catch {
+      return null;
+    }
+  }
+
   // 현실적인 카세트 테이프 삽입 사운드 (슬롯 삽입 마찰 -> 멈춤 쿵 -> 걸쇠 래치 딸깍)
   function playTapeInsertDalkak(ctx, startTime) {
     const mkNoiseBurst = (offset, dur, filterType, freqStart, freqEnd, q, peak, decayPow = 2.2) => {
@@ -338,6 +350,20 @@
     mkThud(0.152, 1850, 620, 0.018, 0.20, 'triangle');
   }
 
+  function triggerInsertClickSound(sharedCtx) {
+    if (!isSoundAllowed()) return;
+    const ctx = sharedCtx || getSharedAudioContext();
+    if (!ctx) return;
+    const runClick = () => {
+      try { playTapeInsertDalkak(ctx, ctx.currentTime); } catch {}
+    };
+    if (ctx.state === 'running') {
+      runClick();
+    } else {
+      ctx.resume().then(runClick).catch(runClick);
+    }
+  }
+
   // 진행률(0~1)을 0.5배 ~ 1.5배 역재생 속도로 변환
   function computeRewindPlaybackRate(ratio) {
     const p = Math.max(0, Math.min(1, ratio));
@@ -346,18 +372,14 @@
   }
 
   // '달칵' 후 test.txt 음원을 0.5~1.5배 속도로 뒤로 감는 컨트롤러
-  function startRewindAudio() {
+  function startRewindAudio(opts = {}) {
+    const skipInitialClick = Boolean(opts && opts.skipInitialClick);
     window.__PRELOAD_REWIND_ACTIVE = true;
     ensureBinaryAudioBytes().catch(() => {});
 
     if (rewindCtl || !isSoundAllowed()) {
       if (!isSoundAllowed()) releaseRewindLockOnly();
       return rewindCtl;
-    }
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) {
-      releaseRewindLockOnly();
-      return null;
     }
 
     let ctx = null, src = null, filter = null, gain = null, stopped = false, rafAccel = 0, unlockBound = null, triggerSeq = 0;
@@ -367,12 +389,16 @@
       const seq = ++triggerSeq;
       window.__PRELOAD_REWIND_ACTIVE = true;
       const clickAt = ctx.currentTime;
-      playTapeInsertDalkak(ctx, clickAt);
+      if (!skipInitialClick) {
+        playTapeInsertDalkak(ctx, clickAt);
+      }
 
       loadTestTxtForwardBuffer(ctx).then((fwdBuf) => {
         if (stopped || seq !== triggerSeq || !ctx || src) return;
         const revBuf = buildReversedBufferFromForward(ctx, fwdBuf);
-        const rewindStart = Math.max(ctx.currentTime + 0.02, clickAt + 0.11);
+        const rewindStart = skipInitialClick
+          ? Math.max(ctx.currentTime + 0.01, clickAt)
+          : Math.max(ctx.currentTime + 0.02, clickAt + 0.11);
         const initRate = computeRewindPlaybackRate(currentRatio);
 
         src = ctx.createBufferSource();
@@ -410,7 +436,7 @@
     };
 
     try {
-      ctx = typeof window.getWaitAudioContext === 'function' ? window.getWaitAudioContext() : new AudioCtx();
+      ctx = getSharedAudioContext();
       if (!ctx) {
         releaseRewindLockOnly();
         return null;
@@ -491,12 +517,15 @@
       @keyframes completeStampSlam{0%{transform:scale(2.1) rotate(-14deg);opacity:0}55%{transform:scale(.92) rotate(5deg);opacity:1}80%{transform:scale(1.06) rotate(-2deg);opacity:1}100%{transform:scale(1) rotate(-3deg);opacity:1}}
       @keyframes cardShakePunch{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-3px,-2px) rotate(-1.2deg)}50%{transform:translate(3px,2px) rotate(1.2deg)}75%{transform:translate(-2px,1px) rotate(-.6deg)}}
       @keyframes popStripeShift{0%{background-position:0 0}100%{background-position:32px 0}}
+      @keyframes tapeSpineFloat{0%,100%{transform:perspective(960px) rotateX(8deg) rotateY(-12deg) rotateZ(-1.4deg) translateY(0px)}50%{transform:perspective(960px) rotateX(10deg) rotateY(-9deg) rotateZ(-0.6deg) translateY(-5px)}}
       #${LOADER_ID}{position:fixed;inset:0;z-index:2147483640;background:#ffe600 radial-gradient(#111 1.4px,transparent 1.4px);background-size:16px 16px;color:#111;font-family:'Pretendard Variable','Pretendard',-apple-system,BlinkMacSystemFont,sans-serif;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;transform-origin:center;overflow:hidden}
+      #${LOADER_ID}.is-tape-gated .brutal-ticker-strip,
+      #${LOADER_ID}.is-tape-gated .brutal-center-wrap{filter:blur(7px) saturate(.88);transform:scale(1.02);transition:filter .35s ease,transform .35s ease;pointer-events:none;user-select:none}
       #${LOADER_ID}.tv-power-off{animation:brutalTvPowerOff .48s cubic-bezier(.7,0,.84,0) forwards;pointer-events:none}
-      .brutal-ticker-strip{width:100%;background:#111;color:#fff;border-top:4px solid #111;border-bottom:4px solid #111;overflow:hidden;white-space:nowrap;padding:8px 0;box-sizing:border-box}
+      .brutal-ticker-strip{width:100%;background:#111;color:#fff;border-top:4px solid #111;border-bottom:4px solid #111;overflow:hidden;white-space:nowrap;padding:8px 0;box-sizing:border-box;transition:filter .35s ease,transform .35s ease}
       .brutal-ticker-track{display:inline-flex;width:max-content;animation:tickerScrollLeft 9s linear infinite}
       .brutal-ticker-msg{display:inline-block;padding-right:48px;font-size:13px;font-weight:900;letter-spacing:.08em}
-      .brutal-center-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
+      .brutal-center-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;transition:filter .35s ease,transform .35s ease}
       .brutal-loader-card{position:relative;width:100%;max-width:580px;background:#fff;border:4px solid #111;box-shadow:10px 10px 0 #111;padding:22px;box-sizing:border-box}
       .brutal-loader-card.is-punching{animation:cardShakePunch .24s cubic-bezier(.22,1,.36,1)}
       .brutal-loader-card.is-complete{background:#e9ffe8}
@@ -521,7 +550,26 @@
       .brutal-file-item{padding:5px 7px;border:2px solid #111;background:#fff;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:transform 90ms ease}
       .brutal-file-item.is-active{background:#05d9e8;color:#111;font-weight:900;transform:translate(-1px,-1px);box-shadow:2px 2px 0 #111}
       .brutal-file-item.is-done{background:#111;color:#fff;font-weight:800}
-      @media(max-width:520px){.brutal-file-list{grid-template-columns:1fr}.brutal-loader-card{padding:16px;box-shadow:6px 6px 0 #111}}
+
+      /* 레트로 3D 테이프 옆면(라벨 스티커) 게이트 */
+      #${TAPE_GATE_ID}{position:fixed;inset:0;z-index:2147483645;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(17,17,17,.36);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);opacity:1;transition:opacity ${TAPE_FADE_MS}ms cubic-bezier(.22,1,.36,1),backdrop-filter ${TAPE_FADE_MS}ms ease,-webkit-backdrop-filter ${TAPE_FADE_MS}ms ease;box-sizing:border-box}
+      #${TAPE_GATE_ID}.is-fading{opacity:0;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);pointer-events:none}
+      .retro-tape-spine-btn{position:relative;display:block;width:min(450px,92vw);padding:0;border:0;background:transparent;cursor:pointer;outline:none;transform-style:preserve-3d;animation:tapeSpineFloat 3.2s ease-in-out infinite;transition:transform .22s cubic-bezier(.22,1,.36,1),opacity ${TAPE_FADE_MS}ms ease}
+      .retro-tape-spine-btn:hover{animation-play-state:paused;transform:perspective(960px) rotateX(5deg) rotateY(-6deg) rotateZ(0deg) translateY(-4px) scale(1.02)}
+      .retro-tape-spine-btn:active,.retro-tape-spine-btn.is-clicked{animation-play-state:paused;transform:perspective(960px) rotateX(10deg) rotateY(-12deg) rotateZ(-1.4deg) translate(4px,6px) scale(.97)}
+      #${TAPE_GATE_ID}.is-fading .retro-tape-spine-btn{opacity:0;transform:perspective(960px) rotateX(14deg) rotateY(-18deg) translateY(14px) scale(.94)}
+      .retro-tape-3d-body{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:92px;padding:12px 16px;background:linear-gradient(180deg,#3d424b 0%,#262a30 48%,#16181c 100%);border-top:2px solid #79818f;border-left:2px solid #6b7280;border-right:3px solid #090a0c;border-bottom:4px solid #07080a;box-shadow:0 10px 0 #111,0 18px 0 #090a0c,10px 18px 0 rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.16);box-sizing:border-box}
+      .retro-tape-3d-body::before{content:'';position:absolute;left:0;right:0;bottom:-12px;height:10px;background:linear-gradient(180deg,#22252a 0%,#101215 100%);border-left:2px solid #3a3f47;border-right:2px solid #090a0c;border-bottom:2px solid #090a0c;transform:skewX(28deg);transform-origin:top left;pointer-events:none}
+      .retro-tape-screw{position:relative;flex-shrink:0;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e6e9ef 0%,#9aa1ad 55%,#4b5058 100%);border:1.5px solid #111;box-shadow:inset 0 1px 1px rgba(255,255,255,.7),0 1px 2px rgba(0,0,0,.7)}
+      .retro-tape-screw::after{content:'';position:absolute;top:50%;left:2px;right:2px;height:1.5px;background:#2b2f36;transform:translateY(-50%) rotate(32deg)}
+      .retro-tape-sticker{position:relative;flex:1;min-width:0;background:linear-gradient(180deg,#fffdf5 0%,#f7f1dc 100%);border:2px solid #1b1d21;box-shadow:inset 0 0 0 2px #e6dcc0,0 2px 0 rgba(0,0,0,.35);padding:7px 12px 8px;text-align:left;overflow:hidden}
+      .retro-tape-sticker-stripe{height:9px;margin:-7px -12px 7px -12px;background:repeating-linear-gradient(90deg,#e63946 0 18px,#1d3557 18px 36px,#f4a261 36px 54px);border-bottom:1.5px solid #1b1d21}
+      .retro-tape-sticker-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--font-mono,'Consolas','Courier New',monospace);font-size:10px;font-weight:900;letter-spacing:.08em;color:#3b4048;margin-bottom:2px}
+      .retro-tape-sticker-title{font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:15px;font-weight:900;color:#111;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .retro-tape-sticker-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-family:var(--font-mono,'Consolas','Courier New',monospace);font-size:10px;font-weight:800;color:#1d3557}
+      .retro-tape-click-pill{background:#ffe600;color:#111;border:1.5px solid #111;padding:1px 6px;font-size:10px;font-weight:900;box-shadow:1.5px 1.5px 0 #111}
+
+      @media(max-width:520px){.brutal-file-list{grid-template-columns:1fr}.brutal-loader-card{padding:16px;box-shadow:6px 6px 0 #111}.retro-tape-3d-body{padding:10px 11px;gap:8px;min-height:84px}.retro-tape-sticker-title{font-size:13.5px}}
     `;
     (document.head || document.documentElement).appendChild(style);
   }
@@ -538,10 +586,12 @@
     let el = document.getElementById(LOADER_ID);
     if (el) {
       if (document.body && el.parentElement !== document.body) document.body.appendChild(el);
+      if (!tapeGateDismissed) el.classList.add('is-tape-gated');
       return;
     }
     el = document.createElement('div');
     el.id = LOADER_ID;
+    if (!tapeGateDismissed) el.classList.add('is-tape-gated');
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
     el.innerHTML = `
@@ -566,6 +616,81 @@
       <div class="brutal-ticker-strip" aria-hidden="true"><div class="brutal-ticker-track" style="animation-direction:reverse">${buildTicker(files)}</div></div>
     `;
     parent.appendChild(el);
+  }
+
+  function startLoaderSequenceIfReady() {
+    if (loaderSequenceStarted || !tapeGateDismissed) return;
+    loaderSequenceStarted = true;
+    const loaderEl = document.getElementById(LOADER_ID);
+    loaderEl?.classList.remove('is-tape-gated');
+
+    startRewindAudio({ skipInitialClick: true });
+
+    if (!started) {
+      started = true;
+      let stepsDone = false, ready = document.readyState !== 'loading';
+      const tryFinish = () => { if (stepsDone && ready && !powerOffQueued && !done) finishSequence(files); };
+      if (!ready) {
+        document.addEventListener('DOMContentLoaded', () => { ready = true; mount(files); tryFinish(); }, { once: true });
+      }
+      runWeightedSequence(entries, durations, () => { stepsDone = true; tryFinish(); });
+    }
+  }
+
+  function mountTapeSpineGate(files) {
+    injectStyle();
+    mount(files);
+    const parent = document.body || document.documentElement;
+    if (!parent || tapeGateDismissed || document.getElementById(TAPE_GATE_ID)) return;
+
+    const gate = document.createElement('div');
+    gate.id = TAPE_GATE_ID;
+    gate.setAttribute('role', 'dialog');
+    gate.setAttribute('aria-label', '카세트 테이프 라벨 시작 버튼');
+    gate.innerHTML = `
+      <button type="button" class="retro-tape-spine-btn" id="retro-tape-spine-btn" aria-label="테이프 라벨 클릭하여 로딩 시작">
+        <span class="retro-tape-3d-body">
+          <span class="retro-tape-screw" aria-hidden="true"></span>
+          <span class="retro-tape-sticker">
+            <span class="retro-tape-sticker-stripe" aria-hidden="true"></span>
+            <span class="retro-tape-sticker-top">
+              <span>SIDE A // 90 MIN</span>
+              <span>CHROME TYPE II</span>
+            </span>
+            <div class="retro-tape-sticker-title">MY-ARCHIVE 95 — SYSTEM TAPE</div>
+            <div class="retro-tape-sticker-sub">
+              <span>REWIND &amp; BOOT</span>
+              <span class="retro-tape-click-pill">CLICK TO INSERT</span>
+            </div>
+          </span>
+          <span class="retro-tape-screw" aria-hidden="true"></span>
+        </span>
+      </button>
+    `;
+
+    let triggered = false;
+    const onActivate = (ev) => {
+      ev?.preventDefault?.();
+      if (triggered) return;
+      triggered = true;
+      tapeGateDismissed = true;
+
+      const btn = gate.querySelector('#retro-tape-spine-btn');
+      btn?.classList.add('is-clicked');
+      gate.classList.add('is-fading');
+      document.getElementById(LOADER_ID)?.classList.remove('is-tape-gated');
+
+      const sharedCtx = getSharedAudioContext();
+      triggerInsertClickSound(sharedCtx);
+
+      setTimeout(() => {
+        gate.remove();
+        startLoaderSequenceIfReady();
+      }, TAPE_FADE_MS);
+    };
+
+    gate.querySelector('#retro-tape-spine-btn')?.addEventListener('click', onActivate, { once: true });
+    parent.appendChild(gate);
   }
 
   const barColor = (pct) => (pct < 35 ? '#ff2a6d' : pct < 70 ? '#05d9e8' : pct < 100 ? '#ffe600' : '#39ff14');
@@ -711,21 +836,17 @@
   estimatedBootMs = estimateTotalBootMs(durations);
   window.__PRELOAD_ESTIMATED_BOOT_MS = estimatedBootMs;
 
-  mount(files);
-  startRewindAudio();
+  ensureBinaryAudioBytes().catch(() => {});
 
-  if (!started) {
-    started = true;
-    let stepsDone = false, ready = document.readyState !== 'loading';
-    const tryFinish = () => { if (stepsDone && ready && !powerOffQueued && !done) finishSequence(files); };
-    if (!ready) {
-      document.addEventListener('DOMContentLoaded', () => { ready = true; mount(files); tryFinish(); }, { once: true });
-    }
-    runWeightedSequence(entries, durations, () => { stepsDone = true; tryFinish(); });
+  if (document.body) {
+    mountTapeSpineGate(files);
+  } else {
+    document.addEventListener('DOMContentLoaded', () => mountTapeSpineGate(files), { once: true });
   }
 
   window.addEventListener('load', () => {
     mount(files);
+    if (!tapeGateDismissed) return;
     const targetMs = typeof plannedMs === 'number' ? plannedMs : TARGET_AVG_MS;
     const remain = Math.max(0, targetMs - (performance.now() - START_TS));
     setTimeout(() => {
