@@ -1,14 +1,11 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — EXIT 비상구: 네오 브루탈리즘 도서관 관리자 시선 월드
 // File: EXIT.js
-// Flow: Bottom-Right EXIT Icon -> Neo-Brutalist Librarian 3D World
-//       (Mouse Move + Drag Look + Indistinct Crowd/Noise/Clatter Audio)
-//       -> Click CRT Monitor -> Return to OS
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.exitLibrarianWorld = 'v2026.11.30-neobrutalist-librarian-cam-ambient';
+  window.__MOD_VERSIONS.exitLibrarianWorld = 'v2026.11.30-neobrutal-2d3d-pure-gaze';
 
   const EXIT_ICON_ID = 'myarchive95-exit-emergency-icon';
   const EXIT_STAGE_ID = 'myarchive95-exit-librarian-stage';
@@ -29,13 +26,11 @@
     return true;
   }
 
-  // 현실 세계 환경음: 노이즈 + 알아들을 수 없는 말소리(웅얼거림) + 물건 부딪히는 백색소음
   function createLibrarianAmbientAudio() {
     let ctx = null;
     let masterGain = null;
     let clatterTimer = null;
     let murmurTimer = null;
-    let mutedByUser = false;
     let stopped = false;
 
     const ensureContext = () => {
@@ -75,7 +70,6 @@
       return buf;
     };
 
-    // 1) 백색/브라운 룸 노이즈 바닥 깔기
     const setupRoomNoise = (audioCtx) => {
       const roomBuf = createNoiseBuffer(audioCtx, 3.0, 'brown');
       const src = audioCtx.createBufferSource();
@@ -95,9 +89,8 @@
       src.start();
     };
 
-    // 2) 알아들을 수 없는 사람들 말소리(포먼트 변조된 웅얼거림)
     const triggerIndistinctMurmur = () => {
-      if (stopped || mutedByUser || !isWorldSoundEnabled()) return;
+      if (stopped || !isWorldSoundEnabled()) return;
       const audioCtx = ensureContext();
       if (!audioCtx || !masterGain) return;
 
@@ -108,7 +101,6 @@
       const src = audioCtx.createBufferSource();
       src.buffer = murmurBuf;
 
-      // 말소리 대역(320Hz~1400Hz)을 천천히 흔들어 자음/모음 형태만 흐릿하게 생성
       const bp = audioCtx.createBiquadFilter();
       bp.type = 'bandpass';
       const baseFreq = 360 + Math.random() * 520;
@@ -131,14 +123,13 @@
       src.stop(now + dur + 0.05);
     };
 
-    // 3) 물건 부딪히는 백색소음 느낌의 타격/마찰 노이즈
     const triggerObjectClatter = () => {
-      if (stopped || mutedByUser || !isWorldSoundEnabled()) return;
+      if (stopped || !isWorldSoundEnabled()) return;
       const audioCtx = ensureContext();
       if (!audioCtx || !masterGain) return;
 
       const now = audioCtx.currentTime;
-      const hits = Math.random() < 0.35 ? 2 : 1; // 겹쳐서 부딪히는 느낌
+      const hits = Math.random() < 0.35 ? 2 : 1;
 
       for (let h = 0; h < hits; h++) {
         const offset = h * (0.045 + Math.random() * 0.065);
@@ -148,7 +139,6 @@
         const src = audioCtx.createBufferSource();
         src.buffer = burstBuf;
 
-        // 백색소음 기반 필터링으로 책·카트·블록 부딪힘 질감 연출
         const filter = audioCtx.createBiquadFilter();
         filter.type = Math.random() < 0.5 ? 'bandpass' : 'highpass';
         filter.frequency.setValueAtTime(750 + Math.random() * 1900, now + offset);
@@ -171,58 +161,33 @@
     const scheduleLoops = () => {
       const scheduleNextMurmur = () => {
         if (stopped) return;
-        const delayMs = 320 + Math.random() * 680;
         murmurTimer = setTimeout(() => {
           triggerIndistinctMurmur();
           scheduleNextMurmur();
-        }, delayMs);
+        }, 320 + Math.random() * 680);
       };
 
       const scheduleNextClatter = () => {
         if (stopped) return;
-        const delayMs = 450 + Math.random() * 1350;
         clatterTimer = setTimeout(() => {
           triggerObjectClatter();
           scheduleNextClatter();
-        }, delayMs);
+        }, 450 + Math.random() * 1350);
       };
 
       scheduleNextMurmur();
       scheduleNextClatter();
     };
 
-    const applyGainState = () => {
-      if (!ctx || !masterGain || stopped) return;
-      const active = !mutedByUser && isWorldSoundEnabled();
-      const target = active ? 0.85 : 0.0001;
-      try {
-        masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.08);
-      } catch {}
-    };
-
     const start = () => {
-      if (stopped) return;
-      if (!isWorldSoundEnabled()) return;
+      if (stopped || !isWorldSoundEnabled()) return;
       const audioCtx = ensureContext();
       if (!audioCtx || !masterGain) return;
       setupRoomNoise(audioCtx);
-      applyGainState();
+      masterGain.gain.setTargetAtTime(0.85, audioCtx.currentTime, 0.08);
       triggerIndistinctMurmur();
       triggerObjectClatter();
       scheduleLoops();
-    };
-
-    const setMuted = (mute) => {
-      mutedByUser = Boolean(mute);
-      if (!mutedByUser && isWorldSoundEnabled()) {
-        const audioCtx = ensureContext();
-        if (audioCtx && masterGain && masterGain.numberOfInputs === 0) {
-          setupRoomNoise(audioCtx);
-          scheduleLoops();
-        }
-      }
-      applyGainState();
-      return !mutedByUser;
     };
 
     const stop = () => {
@@ -247,12 +212,7 @@
       }
     };
 
-    return {
-      start,
-      stop,
-      setMuted,
-      isMuted: () => mutedByUser
-    };
+    return { start, stop };
   }
 
   function loadThree() {
@@ -329,14 +289,15 @@
         background: #ffdf00;
         overflow: hidden;
         user-select: none;
-        font-family: "DungGeunMo", "Galmuri11", "Fixedsys", monospace;
         opacity: 0;
-        transition: opacity 0.22s ease;
+        transition: opacity 0.2s ease;
       }
       #${EXIT_STAGE_ID}.is-visible {
         opacity: 1;
       }
       #${EXIT_STAGE_ID} canvas {
+        position: relative;
+        z-index: 1;
         display: block;
         width: 100%;
         height: 100%;
@@ -349,109 +310,104 @@
         cursor: pointer;
       }
 
-      .nb-lib-hud-top {
+      .nb-2d-layer {
         position: fixed;
-        top: 12px;
-        left: 12px;
-        right: 12px;
+        inset: 0;
         z-index: 2;
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 10px;
-        flex-wrap: wrap;
         pointer-events: none;
+        overflow: hidden;
       }
-      .nb-lib-top-right {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-        flex-wrap: wrap;
-        pointer-events: auto;
-      }
-      .nb-lib-badge {
+      .nb-2d-stamp {
+        position: absolute;
         background: #ffffff;
         color: #111111;
-        border: 3px solid #111111;
-        box-shadow: 5px 5px 0 #111111;
-        padding: 7px 11px;
-        font-size: 12px;
+        border: 4px solid #111111;
+        box-shadow: 7px 7px 0 #111111;
+        padding: 8px 14px;
+        font-family: "Impact", "Arial Black", "DungGeunMo", sans-serif;
         font-weight: 900;
-        line-height: 1.35;
-        pointer-events: auto;
+        letter-spacing: 0.05em;
+        line-height: 1;
+        text-transform: uppercase;
       }
-      .nb-lib-badge--hot {
+      .nb-2d-stamp--pink {
         background: #ff2a85;
         color: #ffffff;
+        box-shadow: 7px 7px 0 #111111;
       }
-      .nb-lib-audio-btn {
+      .nb-2d-stamp--lime {
         background: #39ff14;
         color: #111111;
-        border: 3px solid #111111;
-        box-shadow: 5px 5px 0 #111111;
-        padding: 7px 11px;
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 900;
-        cursor: pointer;
+        box-shadow: 7px 7px 0 #111111;
       }
-      .nb-lib-audio-btn.is-muted {
-        background: #d0d0d0;
-        color: #333333;
-      }
-      .nb-lib-hud-bottom {
-        position: fixed;
-        left: 12px;
-        right: 12px;
-        bottom: 12px;
-        z-index: 2;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-        pointer-events: none;
-      }
-      .nb-lib-help {
-        background: #111111;
-        color: #39ff14;
-        border: 3px solid #111111;
-        box-shadow: 5px 5px 0 #ff2a85;
-        padding: 7px 12px;
-        font-size: 12px;
-        font-weight: 900;
-        pointer-events: auto;
-      }
-      .nb-lib-return-btn {
+      .nb-2d-stamp--cyan {
         background: #00f0ff;
         color: #111111;
-        border: 3px solid #111111;
+        box-shadow: 7px 7px 0 #111111;
+      }
+      .nb-2d-stamp--dark {
+        background: #111111;
+        color: #ffe600;
+        box-shadow: 7px 7px 0 #ff2a85;
+      }
+      .nb-2d-barcode {
+        position: absolute;
+        width: 150px;
+        height: 34px;
+        background: repeating-linear-gradient(
+          90deg,
+          #111111 0px,
+          #111111 4px,
+          #ffffff 4px,
+          #ffffff 7px,
+          #111111 7px,
+          #111111 9px,
+          #ffffff 9px,
+          #ffffff 14px
+        );
+        border: 4px solid #111111;
+        box-shadow: 6px 6px 0 #111111;
+      }
+      .nb-2d-crosshair {
+        position: absolute;
+        width: 44px;
+        height: 44px;
+        border: 4px solid #111111;
+        background: #ffe600;
         box-shadow: 5px 5px 0 #111111;
-        padding: 8px 14px;
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 900;
-        cursor: pointer;
-        pointer-events: auto;
       }
-      .nb-lib-return-btn:hover {
-        background: #39ff14;
-        transform: translate(-1px, -1px);
+      .nb-2d-crosshair::before,
+      .nb-2d-crosshair::after {
+        content: "";
+        position: absolute;
+        background: #111111;
       }
-      .nb-lib-monitor-callout {
-        position: fixed;
-        z-index: 3;
-        transform: translate(-50%, -100%);
-        background: #39ff14;
-        color: #111111;
-        border: 3px solid #111111;
-        box-shadow: 4px 4px 0 #111111;
-        padding: 4px 9px;
-        font-size: 11px;
-        font-weight: 900;
-        white-space: nowrap;
-        pointer-events: none;
-        display: none;
+      .nb-2d-crosshair::before {
+        left: 50%;
+        top: 5px;
+        bottom: 5px;
+        width: 4px;
+        transform: translateX(-50%);
+      }
+      .nb-2d-crosshair::after {
+        top: 50%;
+        left: 5px;
+        right: 5px;
+        height: 4px;
+        transform: translateY(-50%);
+      }
+      .nb-2d-stripe-bar {
+        position: absolute;
+        height: 22px;
+        border: 4px solid #111111;
+        box-shadow: 6px 6px 0 #111111;
+        background: repeating-linear-gradient(
+          -45deg,
+          #111111 0px,
+          #111111 10px,
+          #ffe600 10px,
+          #ffe600 20px
+        );
       }
     `;
     parent.appendChild(style);
@@ -475,8 +431,8 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = EXIT_ICON_ID;
-    btn.title = 'EXIT — 도서관 관리자 시점으로 나가기';
-    btn.setAttribute('aria-label', 'EXIT 비상구 프로그램 실행');
+    btn.title = 'EXIT';
+    btn.setAttribute('aria-label', 'EXIT');
     btn.innerHTML = `${createExitSignSvg()}<span>EXIT</span>`;
 
     btn.addEventListener('click', (e) => {
@@ -497,7 +453,6 @@
     icon.classList.toggle('is-hidden-in-world', Boolean(inWorld));
   }
 
-  // 네오 브루탈리즘 스타일 텍스트 텍스처 생성기 (서가 라벨 / 모니터 화면 / 대출대 표지)
   function makeBrutalSignTexture(THREE, options = {}) {
     const {
       width = 512,
@@ -505,8 +460,7 @@
       bg = '#ffe600',
       fg = '#111111',
       accent = '#ff2a85',
-      title = 'KDC 000-999',
-      subtitle = 'LIBRARIAN OVERSEER'
+      title = 'KDC 000-999'
     } = options;
 
     const canvas = document.createElement('canvas');
@@ -518,21 +472,15 @@
     ctx.fillRect(0, 0, width, height);
 
     ctx.fillStyle = accent;
-    ctx.fillRect(14, 14, width - 28, 28);
-    ctx.strokeStyle = fg;
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, width - 10, height - 10);
+    ctx.fillRect(12, 12, width - 24, 26);
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 18px monospace';
-    ctx.fillText(subtitle, 24, 34);
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 12;
+    ctx.strokeRect(6, 6, width - 12, height - 12);
 
     ctx.fillStyle = fg;
-    ctx.font = '900 48px monospace';
-    ctx.fillText(title, 22, 106);
-
-    ctx.font = '900 18px monospace';
-    ctx.fillText('CLICK MONITOR TO RETURN TO OS 95', 24, 140);
+    ctx.font = '900 54px sans-serif';
+    ctx.fillText(title, 24, 114);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -552,31 +500,31 @@
     ctx.fillStyle = '#c0c0c0';
     ctx.fillRect(0, 344, 512, 40);
     ctx.fillStyle = '#111111';
-    ctx.fillRect(0, 342, 512, 3);
+    ctx.fillRect(0, 342, 512, 4);
 
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(6, 349, 76, 28);
+    ctx.fillRect(8, 349, 78, 28);
     ctx.fillStyle = '#111111';
-    ctx.font = '900 16px monospace';
+    ctx.font = '900 18px monospace';
     ctx.fillText('START', 18, 369);
 
     ctx.fillStyle = '#000080';
-    ctx.fillRect(64, 56, 384, 220);
+    ctx.fillRect(58, 52, 396, 228);
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(64, 56, 384, 220);
+    ctx.lineWidth = 8;
+    ctx.strokeRect(58, 52, 396, 228);
 
     ctx.fillStyle = '#39ff14';
-    ctx.font = '900 28px monospace';
-    ctx.fillText('MY-ARCHIVE 95 OS', 92, 114);
+    ctx.font = '900 32px monospace';
+    ctx.fillText('MY-ARCHIVE 95', 96, 126);
 
     ctx.fillStyle = '#ffe600';
-    ctx.font = '900 22px monospace';
-    ctx.fillText('[ CLICK MONITOR ]', 112, 168);
+    ctx.font = '900 28px monospace';
+    ctx.fillText('OS 95 DESKTOP', 112, 184);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 18px monospace';
-    ctx.fillText('RETURN TO DESKTOP VIEW', 104, 212);
+    ctx.font = '900 20px monospace';
+    ctx.fillText('>> MONITOR <<', 142, 236);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -601,16 +549,15 @@
 
   function buildNeoBrutalistLibrarianScene(THREE, scene) {
     scene.background = new THREE.Color(0xffdf00);
-    scene.fog = new THREE.FogExp2(0xffdf00, 0.016);
+    scene.fog = new THREE.FogExp2(0xffdf00, 0.015);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 1.35);
-    scene.add(ambient);
+    scene.add(new THREE.AmbientLight(0xffffff, 1.4));
 
-    const sun = new THREE.DirectionalLight(0xffffff, 1.65);
+    const sun = new THREE.DirectionalLight(0xffffff, 1.7);
     sun.position.set(14, 24, 16);
     scene.add(sun);
 
-    const pinkFill = new THREE.DirectionalLight(0xff2a85, 0.8);
+    const pinkFill = new THREE.DirectionalLight(0xff2a85, 0.85);
     pinkFill.position.set(-16, 10, -10);
     scene.add(pinkFill);
 
@@ -625,8 +572,7 @@
     scene.add(gridHelper);
 
     const deskMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, roughness: 0.5, flatShading: true });
-    const deskTopGeo = new THREE.BoxGeometry(11.5, 0.7, 5.2);
-    addBrutalMesh(THREE, scene, deskTopGeo, deskMat, [0, 3.2, 2.2], null, null, outlineMat);
+    addBrutalMesh(THREE, scene, new THREE.BoxGeometry(11.5, 0.7, 5.2), deskMat, [0, 3.2, 2.2], null, null, outlineMat);
 
     const legGeo = new THREE.BoxGeometry(0.75, 3.2, 0.75);
     [
@@ -680,6 +626,14 @@
       null
     );
 
+    const highlightMat = new THREE.LineBasicMaterial({ color: 0xff2a85 });
+    const highlightEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(3.62, 2.72, 2.62), 1);
+    const monitorHighlightLines = new THREE.LineSegments(highlightEdges, highlightMat);
+    monitorHighlightLines.position.set(0, 0.2, 0);
+    monitorHighlightLines.scale.set(1.06, 1.06, 1.06);
+    monitorHighlightLines.visible = false;
+    monitorGroup.add(monitorHighlightLines);
+
     const monitorHitMeshes = [standMesh, housingMesh, screenMesh];
     monitorHitMeshes.forEach((m) => {
       m.userData.isReturnMonitor = true;
@@ -705,11 +659,11 @@
     }
 
     const shelfSpecs = [
-      { x: -15, z: -9, rotY: 0.45, title: 'KDC 020 문헌정보', accent: '#ff2a85', bg: '#ffffff' },
-      { x: 0, z: -15, rotY: 0, title: 'KDC 370 교육·사서', accent: '#39ff14', bg: '#111111', fg: '#39ff14' },
-      { x: 15, z: -9, rotY: -0.45, title: 'KDC 650 상업정보', accent: '#00f0ff', bg: '#ffffff' },
-      { x: -18, z: 4, rotY: 1.15, title: '반납 지연 경고!', accent: '#ffe600', bg: '#ff2a85', fg: '#ffffff' },
-      { x: 18, z: 4, rotY: -1.15, title: '열람실 통제 구역', accent: '#39ff14', bg: '#00f0ff', fg: '#111111' }
+      { x: -15, z: -9, rotY: 0.45, title: '020 LIB', accent: '#ff2a85', bg: '#ffffff' },
+      { x: 0, z: -15, rotY: 0, title: '370 EDU', accent: '#39ff14', bg: '#111111', fg: '#39ff14' },
+      { x: 15, z: -9, rotY: -0.45, title: '650 BIZ', accent: '#00f0ff', bg: '#ffffff' },
+      { x: -18, z: 4, rotY: 1.15, title: 'OVERDUE', accent: '#ffe600', bg: '#ff2a85', fg: '#ffffff' },
+      { x: 18, z: 4, rotY: -1.15, title: 'STACKS', accent: '#39ff14', bg: '#00f0ff', fg: '#111111' }
     ];
 
     shelfSpecs.forEach((spec, sIdx) => {
@@ -753,7 +707,6 @@
 
       const signTex = makeBrutalSignTexture(THREE, {
         title: spec.title,
-        subtitle: `OVERSEER RACK #0${sIdx + 1}`,
         bg: spec.bg,
         fg: spec.fg || '#111111',
         accent: spec.accent
@@ -790,6 +743,7 @@
     return {
       monitorGroup,
       monitorHitMeshes,
+      monitorHighlightLines,
       floatingProps
     };
   }
@@ -801,7 +755,8 @@
 
     if (session.rafId) cancelAnimationFrame(session.rafId);
     window.removeEventListener('resize', session.onResize);
-    window.removeEventListener('keydown', session.onKeyDown);
+    window.removeEventListener('pointermove', session.onPointerMove);
+    window.removeEventListener('pointerup', session.onPointerUp);
 
     try {
       session.ambientAudio?.stop();
@@ -837,50 +792,17 @@
     const stageEl = document.createElement('div');
     stageEl.id = EXIT_STAGE_ID;
     stageEl.innerHTML = `
-      <div class="nb-lib-hud-top">
-        <div class="nb-lib-badge">
-          <div>[EXIT // LIBRARIAN OVERSEER WORLD]</div>
-          <div style="font-size:11px; color:#333;">네오 브루탈리즘 도서관 관리자 시선 — 노이즈·웅얼거림·물건 부딪힘 음향</div>
-        </div>
-        <div class="nb-lib-top-right">
-          <button type="button" class="nb-lib-audio-btn" id="nb-lib-audio-toggle">
-            NOISE / MURMUR: ON
-          </button>
-          <div class="nb-lib-badge nb-lib-badge--hot" id="nb-lib-target-status">
-            TARGET: 책상 위 CRT 모니터를 클릭해 OS로 복귀
-          </div>
-        </div>
-      </div>
-
-      <div id="nb-lib-monitor-tag" class="nb-lib-monitor-callout">
-        CLICK MONITOR -&gt; BACK TO MY-ARCHIVE 95
-      </div>
-
-      <div class="nb-lib-hud-bottom">
-        <div class="nb-lib-help">
-          시선 조작: 마우스 이동 / 클릭 드래그 · 복귀: 모니터 클릭 [ESC]
-        </div>
-        <button type="button" class="nb-lib-return-btn" id="nb-lib-quick-return">
-          모니터 시점 복귀 (ESC)
-        </button>
+      <div class="nb-2d-layer" aria-hidden="true">
+        <div class="nb-2d-stamp nb-2d-stamp--pink" style="left:22px; top:20px; font-size:28px; transform:rotate(-5deg);">EXIT // STACKS</div>
+        <div class="nb-2d-stamp nb-2d-stamp--lime" style="right:26px; top:24px; font-size:22px; transform:rotate(4deg);">NO. 00-99</div>
+        <div class="nb-2d-barcode" style="right:32px; top:84px; transform:rotate(-2deg);"></div>
+        <div class="nb-2d-crosshair" style="left:36px; bottom:96px; transform:rotate(12deg);"></div>
+        <div class="nb-2d-stripe-bar" style="left:98px; bottom:24px; width:240px; transform:rotate(-2deg);"></div>
+        <div class="nb-2d-stamp nb-2d-stamp--cyan" style="right:28px; bottom:24px; font-size:20px; transform:rotate(3deg);">CRT 95</div>
+        <div class="nb-2d-stamp nb-2d-stamp--dark" style="left:50%; top:18px; font-size:18px; transform:translateX(-50%) rotate(-1.5deg);">OVERSEER</div>
       </div>
     `;
     document.body.appendChild(stageEl);
-
-    const audioToggleBtn = document.getElementById('nb-lib-audio-toggle');
-    if (audioToggleBtn) {
-      if (!isWorldSoundEnabled()) {
-        audioToggleBtn.textContent = 'NOISE / MURMUR: MUTED';
-        audioToggleBtn.classList.add('is-muted');
-      }
-      audioToggleBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const nextUnmuted = !ambientAudio.isMuted();
-        ambientAudio.setMuted(!nextUnmuted);
-        audioToggleBtn.textContent = nextUnmuted ? 'NOISE / MURMUR: ON' : 'NOISE / MURMUR: OFF';
-        audioToggleBtn.classList.toggle('is-muted', !nextUnmuted);
-      });
-    }
 
     requestAnimationFrame(() => stageEl.classList.add('is-visible'));
 
@@ -922,8 +844,6 @@
 
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
-    const monitorTagEl = document.getElementById('nb-lib-monitor-tag');
-    const targetStatusEl = document.getElementById('nb-lib-target-status');
 
     const updateCameraLook = () => {
       const clampedPitch = Math.max(-0.85, Math.min(0.75, pitch + hoverPitchOffset));
@@ -943,42 +863,16 @@
       return hits.length > 0;
     };
 
-    const updateMonitorCallout = (clientX, clientY, isOverMonitor) => {
-      stageEl.classList.toggle('is-hovering-monitor', isOverMonitor);
-      if (targetStatusEl) {
-        targetStatusEl.textContent = isOverMonitor
-          ? 'MONITOR LOCKED — 클릭하면 OS로 돌아갑니다!'
-          : 'TARGET: 책상 위 CRT 모니터를 클릭해 OS로 복귀';
-      }
-      if (!monitorTagEl) return;
-
-      const worldCenter = new THREE.Vector3();
-      worldRefs.monitorGroup.getWorldPosition(worldCenter);
-      worldCenter.y += 1.75;
-      const projected = worldCenter.clone().project(camera);
-
-      if (projected.z < 1) {
-        const sx = (projected.x * 0.5 + 0.5) * window.innerWidth;
-        const sy = (-projected.y * 0.5 + 0.5) * window.innerHeight;
-        monitorTagEl.style.display = 'block';
-        monitorTagEl.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, sx))}px`;
-        monitorTagEl.style.top = `${Math.max(48, Math.min(window.innerHeight - 54, sy))}px`;
-        monitorTagEl.style.background = isOverMonitor ? '#ff2a85' : '#39ff14';
-        monitorTagEl.style.color = isOverMonitor ? '#ffffff' : '#111111';
-      } else {
-        monitorTagEl.style.display = 'none';
-      }
-
-      if (typeof clientX === 'number' && typeof clientY === 'number' && isOverMonitor && monitorTagEl.style.display === 'block') {
-        monitorTagEl.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, clientX))}px`;
-        monitorTagEl.style.top = `${Math.max(48, Math.min(window.innerHeight - 54, clientY - 18))}px`;
-      }
+    const setMonitorHighlighted = (active) => {
+      stageEl.classList.toggle('is-hovering-monitor', Boolean(active));
+      worldRefs.monitorHighlightLines.visible = Boolean(active);
     };
 
     const triggerMonitorReturn = () => {
       if (returningZoom) return;
       returningZoom = true;
       zoomProgress = 0;
+      setMonitorHighlighted(false);
       if (typeof window.playRetroTone === 'function') {
         try { window.playRetroTone('click'); } catch {}
       }
@@ -993,7 +887,7 @@
       stageEl.classList.add('is-dragging');
     });
 
-    window.addEventListener('pointermove', (e) => {
+    const onPointerMove = (e) => {
       if (returningZoom) return;
       const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
@@ -1013,11 +907,11 @@
         hoverPitchOffset = -ny * 0.16;
       }
 
-      const overMon = hitTestMonitor(e.clientX, e.clientY);
-      updateMonitorCallout(e.clientX, e.clientY, overMon);
-    });
+      updateCameraLook();
+      setMonitorHighlighted(hitTestMonitor(e.clientX, e.clientY));
+    };
 
-    window.addEventListener('pointerup', (e) => {
+    const onPointerUp = (e) => {
       if (!isDragging) return;
       const wasClick = !dragMoved;
       isDragging = false;
@@ -1026,17 +920,10 @@
       if (wasClick && hitTestMonitor(e.clientX, e.clientY)) {
         triggerMonitorReturn();
       }
-    });
-
-    document.getElementById('nb-lib-quick-return')?.addEventListener('click', triggerMonitorReturn);
-
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        triggerMonitorReturn();
-      }
     };
-    window.addEventListener('keydown', onKeyDown);
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
 
     const onResize = () => {
       if (!__activeSession) return;
@@ -1073,7 +960,6 @@
         }
       } else {
         updateCameraLook();
-        updateMonitorCallout(undefined, undefined, false);
       }
 
       renderer.render(scene, camera);
@@ -1086,7 +972,8 @@
       ambientAudio,
       rafId: 0,
       onResize,
-      onKeyDown
+      onPointerMove,
+      onPointerUp
     };
     __activeSession.rafId = requestAnimationFrame(animate);
   }
