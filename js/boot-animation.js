@@ -355,55 +355,74 @@ function play3dCrtMonitorAnimation(options = {}) {
 
     triggerForwardMusicFor3dAnimation();
 
-    const alreadyClicked = Boolean(options.alreadyClicked);
-    const autoStart = alreadyClicked || options.autoStart !== false;
+    const forceAutoPlay = Boolean(options.autoStart === true);
 
     const stage = document.createElement('div');
     stage.id = 'retro-3d-crt-stage';
-    stage.title = 'CLICK TO SKIP 3D BOOT';
-    stage.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:#000000;opacity:1;transition:opacity 0.25s ease;cursor:pointer;';
+    stage.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:#000000;opacity:1;transition:opacity 0.25s ease;cursor:grab;user-select:none;touch-action:none;';
+
+    const hintEl = document.createElement('div');
+    hintEl.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1000001;pointer-events:none;color:#d8e4f0;background:rgba(0,0,0,0.68);border:1px solid rgba(255,255,255,0.25);padding:6px 14px;font-size:12px;letter-spacing:0.04em;font-family:"DungGeunMo","Galmuri11","Fixedsys",monospace;white-space:nowrap;';
+    hintEl.textContent = 'DRAG / MOVE POINTER TO LOOK AROUND · CLICK CRT MONITOR TO BOOT BIOS';
+    stage.appendChild(hintEl);
+
     document.body.appendChild(stage);
 
-    let finished = false, rafId = 0, renderer = null;
-    let rotationStarted = autoStart, turnStartTime = autoStart ? performance.now() : 0;
+    let finished = false, rafId = 0, renderer = null, cleanupFn = null;
+    let triggeredBoot = forceAutoPlay;
+    let bootStartTime = forceAutoPlay ? performance.now() : 0;
 
-    const cleanup = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      if (renderer) {
-        try { renderer.dispose(); renderer.domElement?.remove(); } catch {}
-      }
-    };
+    // 시야(요/피치) 상태
+    let targetYaw = 0;
+    let targetPitch = 0;
+    let currentYaw = 0;
+    let currentPitch = 0;
+
+    // 드래그 판별 상태
+    let isDragging = false;
+    let pointerDownPos = { x: 0, y: 0 };
+    let lastPointerPos = { x: 0, y: 0 };
+    let movedDistance = 0;
 
     const finishIntro = () => {
       if (finished) return;
       finished = true;
+      if (typeof cleanupFn === 'function') cleanupFn();
       stage.style.opacity = '0';
       stage.style.pointerEvents = 'none';
-      setTimeout(() => { cleanup(); stage.remove(); resolve(); }, 240);
+      setTimeout(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (renderer) {
+          try { renderer.dispose(); renderer.domElement?.remove(); } catch {}
+        }
+        stage.remove();
+        resolve();
+      }, 240);
     };
 
-    const turnDurationMs = 2650, zoomDurationMs = 2750;
-
-    stage.addEventListener('click', () => {
-      triggerForwardMusicFor3dAnimation();
-      if (rotationStarted) { finishIntro(); return; }
-      rotationStarted = true;
-      turnStartTime = performance.now();
+    const triggerMonitorBoot = () => {
+      if (triggeredBoot || finished) return;
+      triggeredBoot = true;
+      bootStartTime = performance.now();
+      hintEl.textContent = 'BOOTING BIOS...';
       window.playButtonClickSound?.({ gapSec: 0.068, volume: 1.05 });
-    });
+    };
+
+    const bootZoomDurationMs = 950;
 
     loadThreeJsLibrary()
       .then(THREE => {
         if (finished) return;
-        if (rotationStarted && !turnStartTime) turnStartTime = performance.now();
 
         const width = window.innerWidth || 1280, height = window.innerHeight || 720;
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x000000);
 
         const camera = new THREE.PerspectiveCamera(42, width / height, 0.05, 100);
-        camera.position.set(0.35, 0.25, 7.6);
-        camera.lookAt(0, -0.1, 0);
+        const baseCamPos = new THREE.Vector3(0, 0.15, 6.2);
+        const baseLookAt = new THREE.Vector3(0, -0.05, 0);
+        camera.position.copy(baseCamPos);
+        camera.lookAt(baseLookAt);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
         renderer.setSize(width, height);
@@ -416,44 +435,122 @@ function play3dCrtMonitorAnimation(options = {}) {
         const rimLight = new THREE.DirectionalLight(0x9ec5ff, 0.95); rimLight.position.set(-5.0, 2.0, -4.0); scene.add(rimLight);
 
         const crtModel = buildLowPolyCrt3dGroup(THREE);
-        crtModel.position.set(0.65, -0.05, -0.8);
-        crtModel.rotation.set(0.08, 0.78, 0);
-        crtModel.visible = rotationStarted;
+        crtModel.position.set(0, -0.05, 0);
+        crtModel.rotation.set(0, 0, 0);
+        crtModel.visible = true;
         scene.add(crtModel);
+
+        const raycaster = new THREE.Raycaster();
+        const pointerNdc = new THREE.Vector2();
+
+        const updateNdc = (clientX, clientY) => {
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+          pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        };
+
+        const isPointerOverMonitor = (clientX, clientY) => {
+          updateNdc(clientX, clientY);
+          raycaster.setFromCamera(pointerNdc, camera);
+          const hits = raycaster.intersectObject(crtModel, true);
+          return hits.length > 0;
+        };
+
+        const onPointerDown = e => {
+          if (triggeredBoot || finished) return;
+          triggerForwardMusicFor3dAnimation();
+          isDragging = true;
+          movedDistance = 0;
+          pointerDownPos = { x: e.clientX, y: e.clientY };
+          lastPointerPos = { x: e.clientX, y: e.clientY };
+          stage.style.cursor = 'grabbing';
+        };
+
+        const onPointerMove = e => {
+          if (triggeredBoot || finished) return;
+          const dxFromLast = e.clientX - lastPointerPos.x;
+          const dyFromLast = e.clientY - lastPointerPos.y;
+          lastPointerPos = { x: e.clientX, y: e.clientY };
+
+          if (isDragging) {
+            movedDistance += Math.hypot(dxFromLast, dyFromLast);
+            // 드래그로 시야 회전
+            targetYaw = Math.max(-0.95, Math.min(0.95, targetYaw + dxFromLast * 0.0055));
+            targetPitch = Math.max(-0.55, Math.min(0.55, targetPitch + dyFromLast * 0.0045));
+          } else {
+            // 비드래그 마우스 이동 시 은은한 시야 패럴랙스
+            const nx = (e.clientX / (window.innerWidth || 1)) * 2 - 1;
+            const ny = (e.clientY / (window.innerHeight || 1)) * 2 - 1;
+            targetYaw = nx * 0.35;
+            targetPitch = -ny * 0.22;
+          }
+
+          const overMonitor = isPointerOverMonitor(e.clientX, e.clientY);
+          stage.style.cursor = isDragging ? 'grabbing' : (overMonitor ? 'pointer' : 'grab');
+        };
+
+        const onPointerUp = e => {
+          if (!isDragging) return;
+          isDragging = false;
+          const totalMove = Math.max(movedDistance, Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y));
+          const overMonitor = isPointerOverMonitor(e.clientX, e.clientY);
+          stage.style.cursor = overMonitor ? 'pointer' : 'grab';
+
+          // 드래그가 아닌 클릭일 때만 모니터 클릭 여부 판정
+          if (!triggeredBoot && totalMove < 7 && overMonitor) {
+            triggerMonitorBoot();
+          }
+        };
 
         const onResize = () => {
           if (finished || !renderer) return;
           const w = window.innerWidth || 1280, h = window.innerHeight || 720;
           camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
         };
+
+        stage.addEventListener('pointerdown', onPointerDown);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
         window.addEventListener('resize', onResize);
 
+        cleanupFn = () => {
+          stage.removeEventListener('pointerdown', onPointerDown);
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('pointerup', onPointerUp);
+          window.removeEventListener('resize', onResize);
+        };
+
         const animateFrame = now => {
-          if (finished) { window.removeEventListener('resize', onResize); return; }
-          crtModel.visible = rotationStarted;
-          if (rotationStarted) {
-            const elapsedTurn = Math.max(0, now - turnStartTime);
-            const tEase = easeInOutCubic(Math.min(1, elapsedTurn / turnDurationMs));
+          if (finished) return;
 
-            crtModel.rotation.y = 0.78 * (1 - tEase);
-            crtModel.rotation.x = 0.08 * (1 - tEase);
-            crtModel.position.x = 0.65 * (1 - tEase);
-            crtModel.position.y = -0.05 * (1 - tEase);
-            crtModel.position.z = -0.8 * (1 - tEase);
+          currentYaw += (targetYaw - currentYaw) * 0.12;
+          currentPitch += (targetPitch - currentPitch) * 0.12;
 
-            if (elapsedTurn > turnDurationMs * 0.74) {
-              const zoomStart = turnDurationMs * 0.74;
-              const zoomRaw = Math.min(1, Math.max(0, (elapsedTurn - zoomStart) / zoomDurationMs));
-              const zEase = easeInOutQuart(zoomRaw);
+          if (!triggeredBoot) {
+            // 시야 이동에 맞춰 카메라 위치/응시점 갱신 (자동 회전/줌 없음)
+            const radius = 6.2;
+            camera.position.x = Math.sin(currentYaw) * radius;
+            camera.position.z = Math.cos(currentYaw) * radius;
+            camera.position.y = 0.15 + Math.sin(currentPitch) * 2.4;
+            camera.lookAt(baseLookAt);
+          } else {
+            const elapsed = Math.max(0, now - bootStartTime);
+            const zEase = easeInOutQuart(Math.min(1, elapsed / bootZoomDurationMs));
+            const startX = Math.sin(currentYaw) * 6.2;
+            const startY = 0.15 + Math.sin(currentPitch) * 2.4;
+            const startZ = Math.cos(currentYaw) * 6.2;
 
-              camera.position.x = 0.35 * (1 - tEase);
-              camera.position.y = 0.25 * (1 - tEase) + 0.01 * zEase;
-              camera.position.z = 7.6 - 5.95 * zEase;
-              camera.lookAt(0, 0.01 * zEase, 0.85 * zEase);
+            camera.position.x = startX * (1 - zEase);
+            camera.position.y = startY * (1 - zEase) + 0.01 * zEase;
+            camera.position.z = startZ * (1 - zEase) + 1.85 * zEase;
+            camera.lookAt(0, 0.01 * zEase, 0.65 * zEase);
 
-              if (zoomRaw >= 1) { window.removeEventListener('resize', onResize); finishIntro(); return; }
+            if (elapsed >= bootZoomDurationMs) {
+              finishIntro();
+              return;
             }
           }
+
           renderer.render(scene, camera);
           rafId = requestAnimationFrame(animateFrame);
         };
