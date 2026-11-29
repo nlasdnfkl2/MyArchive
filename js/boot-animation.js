@@ -3,7 +3,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootAnimation = 'v2026.11.25-pre-bios-setup-boot-ctrl';
+window.__MOD_VERSIONS.bootAnimation = 'v2026.11.30-music-until-bios-end';
 
 const ANIM_SETUP_KEY = 'myarchive95_setup_v1';
 const DEFAULT_ANIM_SETUP = { resolution: '100', theme: 'theme-teal', crt: true, sound: true };
@@ -29,6 +29,21 @@ function getAnimAudioContext() {
   if (typeof window.getWaitAudioContext === 'function') return window.getWaitAudioContext();
   const Ctx = window.AudioContext || window.webkitAudioContext;
   return Ctx ? new Ctx() : null;
+}
+
+function stopBootMusicAfterBios() {
+  try {
+    if (typeof window.__stopBootForwardMusic === 'function') {
+      window.__stopBootForwardMusic();
+    } else if (typeof window.__stopWaitMusicForBios === 'function') {
+      window.__stopWaitMusicForBios();
+    }
+  } catch {}
+  try {
+    if (typeof window.stopPreClickWaitAudio === 'function') {
+      window.stopPreClickWaitAudio();
+    }
+  } catch {}
 }
 
 // 초기 실행 텍스트 기반 SETUP 화면
@@ -183,14 +198,7 @@ function applyRetroBiosViewportStyle(biosEl) {
 
   const vgaWidth = 640, vgaHeight = 480;
   Object.assign(inner.style, {
-    width: `${vgaWidth}px`, height: `${vgaHeight}px`, position: 'absolute', top: '50%', left: '50%',
-    boxSizing: 'border-box', padding: '18px 22px', fontSize: '15px', lineHeight: '1.38', letterSpacing: '0.02em',
-    textShadow: '1px 0 0 rgba(255,255,255,0.14),0 0 5px rgba(180,220,255,0.22)'
-  });
-
-  const updateScale = () => {
-    const scale = Math.min((window.innerWidth || vgaWidth) / vgaWidth, (window.innerHeight || vgaHeight) / vgaHeight);
-    inner.style.transform = `translate(-50%,-50%) scale(${scale.toFixed(4)})`;
+    width: `${vgaWidth}px`, height: `${vgaHeight}px`, position: 'absolute', top: '50\%', left: '50\%', boxSizing: 'border-box', padding: '18px 22px', fontSize: '15px', lineHeight: '1.38', letterSpacing: '0.02em', textShadow: '1px 0 0 rgba(255,255,255,0.14),0 0 5px rgba(180,220,255,0.22)' });  const updateScale = () => { const scale = Math.min((window.innerWidth \vert{}\vert{} vgaWidth) / vgaWidth, (window.innerHeight \vert{}\vert{} vgaHeight) / vgaHeight); inner.style.transform = `translate(-50\%,-50\%) scale(${scale.toFixed(4)})`;
   };
   updateScale();
 
@@ -336,14 +344,7 @@ function play3dCrtMonitorAnimation(options = {}) {
     let finished = false, rafId = 0, renderer = null;
     let rotationStarted = autoStart, turnStartTime = autoStart ? performance.now() : 0;
 
-    let stopNoiseTitleLayer = (!autoStart && typeof window.startPreClickNoiseTitleLayer === 'function') ? window.startPreClickNoiseTitleLayer() : null;
-    let stopStaticVisual = (!autoStart && typeof window.startFullScreenStaticEffect === 'function') ? window.startFullScreenStaticEffect() : null;
-    let stopNoiseAudio = (!autoStart && typeof window.startSubtleStaticNoise === 'function') ? window.startSubtleStaticNoise() : null;
-
     const cleanup = () => {
-      stopNoiseTitleLayer?.(); stopNoiseTitleLayer = null;
-      stopStaticVisual?.(); stopStaticVisual = null;
-      stopNoiseAudio?.stop?.(); stopNoiseAudio = null;
       if (rafId) cancelAnimationFrame(rafId);
       if (renderer) {
         try { renderer.dispose(); renderer.domElement?.remove(); } catch {}
@@ -364,8 +365,6 @@ function play3dCrtMonitorAnimation(options = {}) {
       if (rotationStarted) { finishIntro(); return; }
       rotationStarted = true;
       turnStartTime = performance.now();
-      stopNoiseTitleLayer?.(); stopNoiseTitleLayer = null;
-      stopNoiseAudio?.resume?.();
       window.playButtonClickSound?.({ gapSec: 0.068, volume: 1.05 });
     });
 
@@ -525,6 +524,7 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
     window.removeEventListener('keydown', handleBiosInteract, true);
   };
 
+  // BIOS 화면 종료 시점: 스플래시 화면으로 넘어가면서 순방향 음악 정지
   const advanceToSplash = () => {
     if (advancedFromBios || seqId !== bootState.bootSeqId) return;
     advancedFromBios = true;
@@ -533,6 +533,7 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
     if (Array.isArray(bootState.timers)) { bootState.timers.forEach(clearTimeout); bootState.timers = []; }
     if (ramEl) ramEl.textContent = '65536';
 
+    stopBootMusicAfterBios();
     onSetStage?.('splash');
     bootState.timers.push(setTimeout(() => {
       if (seqId === bootState.bootSeqId && bootState.stage === 'splash') onSetStage?.('login');
@@ -589,5 +590,5 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
 Object.assign(window, {
   loadInitialSetup, applyInitialSetupToSystem, openInitialSetupScreen, triggerCrtPowerOnFlash,
   applyRetroBiosViewportStyle, play3dCrtMonitorAnimation, playBiosPostBeep, playDriveSeekTick,
-  playWin95StartupSound, runBiosPostSequenceOnly
+  playWin95StartupSound, runBiosPostSequenceOnly, stopBootMusicAfterBios
 });
