@@ -4,7 +4,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.jukebox = 'v2026.11.26-480p-abr-widget-sync-responsive';
+window.__MOD_VERSIONS.jukebox = 'v2026.11.30-480p-abr-vis-albumart-video-toggle';
 
 const JB_CACHE_KEY = 'myarchive95_yt_track_cache_v2';
 const JB_RESPONSIVE_STYLE_ID = 'myarchive95-jukebox-responsive-style';
@@ -98,6 +98,7 @@ const jbState = {
   isRepeatOne: false,
   musicOnly: true,
   hideVideo: false,
+  videoHidden: false,
   candidates: [],
   candidateIdx: 0,
   timerSec: 0,
@@ -105,7 +106,11 @@ const jbState = {
   sleepEndAt: 0,
   abortCtrl: null,
   ytPlayer: null,
-  ytIframeId: 'jb-yt-player-iframe'
+  ytIframeId: 'jb-yt-player-iframe',
+  visRafId: null,
+  visPhase: 0,
+  visBars: Array.from({ length: 16 }, (_, i) => 0.12 + (i % 4) * 0.08),
+  visPeaks: Array.from({ length: 16 }, (_, i) => 0.2 + (i % 5) * 0.07)
 };
 
 window.jbState = jbState;
@@ -121,9 +126,36 @@ function applyJukeboxResponsiveStyle() {
   style.textContent = `
     #win-jukebox .jb-lcd-grid {
       display: grid;
-      grid-template-columns: 112px minmax(0, 1fr);
+      grid-template-columns: 86px 116px minmax(0, 1fr);
       gap: 10px;
       align-items: center;
+    }
+    #win-jukebox .jb-album-art-box {
+      width: 86px;
+      height: 86px;
+      background: #08120c;
+      border: 2px solid #444;
+      box-shadow: inset 1px 1px 0 #000, 2px 2px 0 #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    #win-jukebox .jb-album-art-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #win-jukebox .jb-retro-vis-canvas {
+      width: 100%;
+      height: 52px;
+      display: block;
+      background: #060d09;
+      border: 1.5px solid #2b4433;
+      image-rendering: pixelated;
+      margin-top: 6px;
     }
     #win-jukebox .jb-ctrl-row {
       display: flex;
@@ -147,10 +179,15 @@ function applyJukeboxResponsiveStyle() {
     }
     @media (max-width: 768px) {
       #win-jukebox .jb-lcd-grid {
-        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-columns: 74px minmax(0, 1fr) !important;
         gap: 8px !important;
       }
+      #win-jukebox .jb-album-art-box {
+        width: 74px;
+        height: 74px;
+      }
       #win-jukebox .jb-lcd-box {
+        grid-column: 1 / -1;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -315,6 +352,221 @@ function applyLowBandwidthQualityHint(player, forceCapIfHigh = false) {
   } catch {}
 }
 
+// 1995년 레트로 스타일 앨범아트 생성 (외부 이미지가 없을 때도 트랙별 고유 커버 표시)
+function generateRetroAlbumArtDataUrl(track, videoId = '') {
+  const title = String(track?.title || 'NO TITLE');
+  const creator = String(track?.creator || 'UNKNOWN');
+  const seedStr = `${title}|${creator}|${videoId}`;
+  let hash = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    hash ^= seedStr.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const h1 = Math.abs(hash % 360);
+  const h2 = (h1 + 135) % 360;
+  const h3 = (h1 + 220) % 360;
+
+  const c = document.createElement('canvas');
+  c.width = 160;
+  c.height = 160;
+  const ctx = c.getContext('2d');
+  if (!ctx) return '';
+
+  ctx.fillStyle = `hsl(${h1}, 55%, 16%)`;
+  ctx.fillRect(0, 0, 160, 160);
+
+  // 격자/도트 블록 패턴
+  ctx.fillStyle = `hsl(${h2}, 85%, 52%)`;
+  for (let y = 12; y < 148; y += 24) {
+    for (let x = 12; x < 148; x += 24) {
+      if (((x + y + (hash & 15)) % 3) === 0) {
+        ctx.fillRect(x, y, 16, 16);
+      }
+    }
+  }
+
+  // 중앙 레트로 CD/디스크 링
+  ctx.fillStyle = '#111116';
+  ctx.beginPath();
+  ctx.arc(80, 80, 44, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = `hsl(${h3}, 95%, 62%)`;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(80, 80, 34, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffe600';
+  ctx.beginPath();
+  ctx.arc(80, 80, 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(0,0,0,0.68)';
+  ctx.fillRect(0, 126, 160, 34);
+  ctx.fillStyle = '#39ff14';
+  ctx.font = 'bold 11px monospace';
+  ctx.fillText(title.slice(0, 18), 8, 141);
+  ctx.fillStyle = '#ffd83b';
+  ctx.font = '10px monospace';
+  ctx.fillText(creator.slice(0, 20), 8, 154);
+
+  return c.toDataURL('image/png');
+}
+
+function updateAlbumArt(track, videoId = '') {
+  const imgEl = document.getElementById('jb-album-art-img');
+  const labelEl = document.getElementById('jb-album-art-caption');
+  if (!imgEl) return;
+
+  const fallbackArt = generateRetroAlbumArtDataUrl(track, videoId);
+  const explicitCover = track?.coverUrl || track?.artwork || track?.thumbnail || '';
+  const ytId = parseYtIdFromUrl(videoId || track?.sourceUrl || track?.videoId || '');
+  const ytThumb = ytId ? `https://img.youtube.com/vi/${encodeURIComponent(ytId)}/hqdefault.jpg` : '';
+
+  const targetSrc = explicitCover || ytThumb || fallbackArt;
+  imgEl.onerror = () => {
+    if (imgEl.src !== fallbackArt && fallbackArt) {
+      imgEl.src = fallbackArt;
+    }
+  };
+  imgEl.src = targetSrc || fallbackArt;
+
+  if (labelEl) {
+    labelEl.textContent = track ? `${track.title || 'TRACK'}` : 'ALBUM ART';
+  }
+}
+
+// 예전 스타일 스펙트럼 & 오실로스코프 음향 시각화 루프
+function startRetroAudioVisualizer() {
+  if (jbState.visRafId) return;
+
+  const drawFrame = () => {
+    const canvas = document.getElementById('jb-retro-vis-canvas');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // 1995 레트로 다크 그린/블랙 배경 및 그리드
+        ctx.fillStyle = '#060d09';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(57, 255, 20, 0.14)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= w; x += 16) {
+          ctx.beginPath();
+          ctx.moveTo(x + 0.5, 0);
+          ctx.lineTo(x + 0.5, h);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(0, Math.floor(h * 0.55) + 0.5);
+        ctx.lineTo(w, Math.floor(h * 0.55) + 0.5);
+        ctx.stroke();
+
+        const barCount = jbState.visBars.length;
+        const specHeight = Math.floor(h * 0.72);
+        const colW = Math.max(4, Math.floor((w - 12) / barCount));
+        const gap = 2;
+
+        if (jbState.isPlaying) {
+          jbState.visPhase += 0.22;
+        }
+
+        for (let i = 0; i < barCount; i++) {
+          let targetLevel;
+          if (jbState.isPlaying) {
+            const waveA = 0.5 + 0.5 * Math.sin(jbState.visPhase + i * 0.65);
+            const waveB = 0.5 + 0.5 * Math.cos(jbState.visPhase * 0.73 - i * 0.42);
+            const jitter = Math.random() * 0.28;
+            targetLevel = Math.min(1, Math.max(0.12, waveA * 0.45 + waveB * 0.35 + jitter));
+          } else {
+            targetLevel = 0.08 + 0.04 * Math.sin(i * 0.9);
+          }
+
+          jbState.visBars[i] += (targetLevel - jbState.visBars[i]) * (jbState.isPlaying ? 0.35 : 0.12);
+          const curLevel = jbState.visBars[i];
+
+          if (curLevel >= jbState.visPeaks[i]) {
+            jbState.visPeaks[i] = curLevel;
+          } else {
+            jbState.visPeaks[i] = Math.max(curLevel, jbState.visPeaks[i] - (jbState.isPlaying ? 0.015 : 0.008));
+          }
+
+          const x = 6 + i * colW;
+          const barH = Math.max(2, Math.round(curLevel * (specHeight - 4)));
+          const y = specHeight - barH;
+
+          // 세그먼트형 1995 스펙트럼 바 (초록 -> 노랑 -> 빨강)
+          const segH = 4;
+          for (let sy = specHeight - segH; sy >= y; sy -= segH + 1) {
+            const ratio = 1 - sy / specHeight;
+            if (ratio > 0.78) ctx.fillStyle = '#ff3b5c';
+            else if (ratio > 0.52) ctx.fillStyle = '#ffe600';
+            else ctx.fillStyle = '#39ff14';
+            ctx.fillRect(x, sy, Math.max(2, colW - gap), segH);
+          }
+
+          // 피크 홀드 마커
+          const peakY = Math.max(2, specHeight - Math.round(jbState.visPeaks[i] * (specHeight - 4)));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(x, peakY, Math.max(2, colW - gap), 2);
+        }
+
+        // 하단 레트로 오실로스코프 파형
+        ctx.strokeStyle = jbState.isPlaying ? '#05d9e8' : '#2f6f44';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        const scopeBaseY = h - 7;
+        for (let px = 4; px < w - 4; px += 2) {
+          const amp = jbState.isPlaying ? 4.5 * Math.sin(px * 0.14 + jbState.visPhase * 1.4) : 1.0;
+          const py = scopeBaseY + amp * Math.cos(px * 0.07 - jbState.visPhase * 0.5);
+          if (px === 4) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+    }
+
+    jbState.visRafId = requestAnimationFrame(drawFrame);
+  };
+
+  jbState.visRafId = requestAnimationFrame(drawFrame);
+}
+
+function applyVideoVisibilityState() {
+  const wrap = document.getElementById('jb-player-frame-wrap');
+  const hideBtn = document.getElementById('jb-btn-hide-vid');
+  const foldBtn = document.getElementById('jb-btn-toggle-vid');
+  const audioBanner = document.getElementById('jb-video-hidden-banner');
+
+  if (wrap) {
+    if (jbState.videoHidden) {
+      wrap.style.display = 'none';
+    } else {
+      wrap.style.display = 'block';
+      wrap.style.maxHeight = jbState.hideVideo ? '42px' : '165px';
+    }
+  }
+
+  if (audioBanner) {
+    audioBanner.style.display = jbState.videoHidden ? 'flex' : 'none';
+  }
+
+  if (hideBtn) {
+    hideBtn.textContent = jbState.videoHidden ? '영상 보이기' : '영상 숨기기';
+    hideBtn.classList.toggle('yellow', jbState.videoHidden);
+  }
+
+  if (foldBtn) {
+    foldBtn.disabled = jbState.videoHidden;
+    foldBtn.textContent = jbState.hideVideo ? '화면 펼치기' : '화면 접기';
+  }
+}
+
 function buildJukeboxUI() {
   applyJukeboxResponsiveStyle();
   const win = document.getElementById('win-jukebox');
@@ -322,6 +574,9 @@ function buildJukeboxUI() {
   const body = win.querySelector('.win-body');
   if (!body || body.dataset.jbInitialized === 'true') return;
   body.dataset.jbInitialized = 'true';
+
+  const initialTrack = jbState.playlist[jbState.currentIndex] || null;
+  const initialArt = generateRetroAlbumArtDataUrl(initialTrack);
 
   body.innerHTML = `
     <div style="background:#19191f; color:#39ff14; border:3px solid #111; padding:10px; box-shadow:inset 2px 2px 0 #000, inset -2px -2px 0 #444; margin-bottom:10px; font-family:var(--font-mono);">
@@ -331,12 +586,19 @@ function buildJukeboxUI() {
       </div>
 
       <div class="jb-lcd-grid">
+        <div style="display:flex; flex-direction:column; align-items:center; gap:3px;">
+          <div class="jb-album-art-box" title="앨범아트">
+            <img id="jb-album-art-img" src="${initialArt}" alt="앨범아트" />
+          </div>
+          <div id="jb-album-art-caption" style="font-size:0.62rem; color:#ffd83b; max-width:86px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">ALBUM ART</div>
+        </div>
+
         <div class="jb-lcd-box" style="background:#08120c; border:2px solid #333; padding:6px; text-align:center;">
           <div id="jb-lcd-time" style="font-size:1.35rem; font-weight:900; letter-spacing:1px; color:#39ff14;">00:00</div>
-          <div id="jb-eq-bars" style="display:flex; align-items:flex-end; justify-content:center; gap:3px; height:26px; margin-top:6px;">
+          <div id="jb-eq-bars" style="display:flex; align-items:flex-end; justify-content:center; gap:3px; height:22px; margin-top:4px;">
             ${Array.from({ length: 12 }).map((_, i) => `<span class="jb-bar" style="width:5px; height:${6 + (i % 4) * 4}px; background:#39ff14; display:inline-block; transition:height 0.15s;"></span>`).join('')}
           </div>
-          <div style="font-size:0.65rem; color:#88cc99; margin-top:4px;">480P MAX · ABR</div>
+          <div style="font-size:0.65rem; color:#88cc99; margin-top:3px;">480P MAX · ABR</div>
         </div>
 
         <div style="min-width:0;">
@@ -350,6 +612,15 @@ function buildJukeboxUI() {
             [MEMO] 감상 한줄평 메모가 이곳에 표시됩니다.
           </div>
         </div>
+      </div>
+
+      <!-- 예전 스타일 음향 시각화 (스펙트럼 + 피크홀드 + 오실로스코프) -->
+      <canvas id="jb-retro-vis-canvas" class="jb-retro-vis-canvas" width="440" height="52" aria-label="1995 음향 시각화"></canvas>
+
+      <!-- 영상 숨김 상태 안내 바 -->
+      <div id="jb-video-hidden-banner" style="display:none; margin-top:8px; padding:7px 9px; background:#0b1510; border:1.5px dashed #39ff14; color:#39ff14; font-size:0.74rem; align-items:center; justify-content:space-between; gap:8px;">
+        <span>[AUDIO ONLY] 영상 화면이 숨겨졌습니다. 오디오 스트림은 계속 재생됩니다.</span>
+        <button type="button" class="btn95 sm yellow" id="jb-btn-show-vid-inline" style="padding:2px 7px; font-size:0.68rem;">영상 보이기</button>
       </div>
 
       <!-- YouTube IFrame 플레이어 영역 -->
@@ -374,7 +645,8 @@ function buildJukeboxUI() {
       <button type="button" class="btn95 sm" id="jb-btn-next" title="다음 곡">&gt;| 다음</button>
       <button type="button" class="btn95 sm" id="jb-btn-shuffle">[SHF] 셔플: OFF</button>
       <button type="button" class="btn95 sm" id="jb-btn-repeat">[RPT] 한곡반복: OFF</button>
-      <button type="button" class="btn95 sky sm" id="jb-btn-toggle-vid">화면 접기</button>
+      <button type="button" class="btn95 sky sm" id="jb-btn-hide-vid">영상 숨기기</button>
+      <button type="button" class="btn95 sm" id="jb-btn-toggle-vid">화면 접기</button>
     </div>
 
     <!-- 직접 YouTube 링크 지정 & 가상 브라우저 연동 바 -->
@@ -400,6 +672,8 @@ function buildJukeboxUI() {
   `;
 
   bindJukeboxControls();
+  applyVideoVisibilityState();
+  startRetroAudioVisualizer();
 }
 
 function getNextPlaylistIndex() {
@@ -466,12 +740,20 @@ function bindJukeboxControls() {
     emitJukeboxSyncEvent('mode');
   });
 
+  const toggleHideVideo = () => {
+    jbState.videoHidden = !jbState.videoHidden;
+    applyVideoVisibilityState();
+    if (typeof playRetroTone === 'function') playRetroTone('click');
+    emitJukeboxSyncEvent('video-visibility');
+  };
+
+  document.getElementById('jb-btn-hide-vid')?.addEventListener('click', toggleHideVideo);
+  document.getElementById('jb-btn-show-vid-inline')?.addEventListener('click', toggleHideVideo);
+
   document.getElementById('jb-btn-toggle-vid')?.addEventListener('click', e => {
+    if (jbState.videoHidden) return;
     jbState.hideVideo = !jbState.hideVideo;
-    const wrap = document.getElementById('jb-player-frame-wrap');
-    if (wrap) {
-      wrap.style.maxHeight = jbState.hideVideo ? '42px' : '165px';
-    }
+    applyVideoVisibilityState();
     e.currentTarget.textContent = jbState.hideVideo ? '화면 펼치기' : '화면 접기';
     if (typeof playRetroTone === 'function') playRetroTone('click');
   });
@@ -520,6 +802,7 @@ function bindJukeboxControls() {
     if (typeof playRetroTone === 'function') playRetroTone('open');
     jbState.candidates = customEntry;
     jbState.candidateIdx = 0;
+    updateAlbumArt(track, vid);
     mountYouTubeEmbedInJukebox(vid, customEntry[0].title);
     renderJukeboxCandidates();
     renderJukeboxPlaylist();
@@ -567,6 +850,7 @@ function updateJukebox() {
   const countEl = document.getElementById('jb-count-num');
   if (countEl) countEl.textContent = String(jbState.playlist.length);
 
+  updateAlbumArt(jbState.playlist[jbState.currentIndex] || null);
   renderJukeboxPlaylist();
   emitJukeboxSyncEvent('playlist');
 }
@@ -619,6 +903,7 @@ function updateLcdTimeDisplay(sec, { emit = true } = {}) {
 function startJukeboxTimer() {
   stopJukeboxTimer();
   jbState.isPlaying = true;
+  startRetroAudioVisualizer();
   jbState.timerInterval = setInterval(() => {
     if (!jbState.isPlaying) return;
 
@@ -638,7 +923,7 @@ function startJukeboxTimer() {
     }
 
     document.querySelectorAll('#jb-eq-bars .jb-bar').forEach(bar => {
-      bar.style.height = `${4 + Math.floor(Math.random() * 22)}px`;
+      bar.style.height = `${4 + Math.floor(Math.random() * 18)}px`;
     });
   }, 1000);
   emitJukeboxSyncEvent('play');
@@ -705,6 +990,7 @@ function attachYouTubeIframeApi() {
             }
             if (stateCode === 1) {
               jbState.isPlaying = true;
+              startRetroAudioVisualizer();
               const pill = document.getElementById('jb-status-pill');
               if (pill) pill.textContent = 'PLAYING';
               emitJukeboxSyncEvent('play');
@@ -750,6 +1036,7 @@ function mountYouTubeEmbedInJukebox(videoId, labelText) {
 
   destroyJukeboxYtPlayer();
   updateLcdTimeDisplay(0, { emit: false });
+  updateAlbumArt(jbState.playlist[jbState.currentIndex] || { title: labelText }, cleanId);
 
   const wrap = document.getElementById('jb-player-frame-wrap');
   const pill = document.getElementById('jb-status-pill');
@@ -782,6 +1069,8 @@ function mountYouTubeEmbedInJukebox(videoId, labelText) {
       allowfullscreen>
     </iframe>
   `;
+
+  applyVideoVisibilityState();
 
   if (pill) pill.textContent = 'PLAYING';
   if (labelText) {
@@ -819,6 +1108,7 @@ function renderJukeboxCandidates() {
       jbState.candidateIdx = idx;
       if (typeof playRetroTone === 'function') playRetroTone('click');
       const chanName = chosen.channel || chosen.creator || chosen.author || 'YouTube';
+      updateAlbumArt(jbState.playlist[jbState.currentIndex] || { title: chosen.title, creator: chanName }, chosen.videoId);
       mountYouTubeEmbedInJukebox(chosen.videoId, `${chosen.title} (${chanName})`);
       renderJukeboxCandidates();
     });
@@ -850,6 +1140,7 @@ async function playJukeboxTrack(indexOrTrack) {
   }
 
   if (!track) return;
+  updateAlbumArt(track);
   renderJukeboxPlaylist();
 
   const marquee = document.getElementById('jb-marquee-title');
@@ -867,6 +1158,7 @@ async function playJukeboxTrack(indexOrTrack) {
     jbState.candidates = [{ videoId: directId, title: track.title, channel: track.creator || 'YouTube' }];
     jbState.candidateIdx = 0;
     renderJukeboxCandidates();
+    updateAlbumArt(track, directId);
     mountYouTubeEmbedInJukebox(directId, `${track.title} (저장된 원본 링크)`);
     return;
   }
@@ -881,6 +1173,7 @@ async function playJukeboxTrack(indexOrTrack) {
       jbState.candidateIdx = 0;
       renderJukeboxCandidates();
       const first = jbState.candidates[0];
+      updateAlbumArt(track, first.videoId);
       mountYouTubeEmbedInJukebox(first.videoId, `${first.title} (${first.channel})`);
       return;
     }
@@ -894,6 +1187,7 @@ async function playJukeboxTrack(indexOrTrack) {
     jbState.candidateIdx = 0;
     renderJukeboxCandidates();
     const first = fallbackList[0];
+    updateAlbumArt(track, first.videoId);
     mountYouTubeEmbedInJukebox(first.videoId, `${first.title} (${first.channel})`);
     return;
   }
@@ -931,6 +1225,7 @@ async function playJukeboxTrack(indexOrTrack) {
     renderJukeboxPlaylist();
 
     const best = videos[0];
+    updateAlbumArt(track, best.videoId);
     mountYouTubeEmbedInJukebox(best.videoId, `${best.title} (${best.channel})`);
   } catch {
     const fallbackList = findFallbackYouTubeCandidates(track);
@@ -940,6 +1235,7 @@ async function playJukeboxTrack(indexOrTrack) {
     renderJukeboxPlaylist();
     const best = fallbackList[0];
     if (sub) sub.textContent = `자동 매칭 스트림 재생 중: ${best.title}`;
+    updateAlbumArt(track, best.videoId);
     mountYouTubeEmbedInJukebox(best.videoId, `${best.title} (${best.channel})`);
   } finally {
     clearTimeout(timeoutId);
@@ -971,11 +1267,13 @@ window.addEventListener('widgets:playback', ev => {
         genre: detail.track.genre || '음악',
         rating: detail.track.rating || 5,
         review: detail.track.review || '',
-        sourceUrl: detail.track.sourceUrl || ''
+        sourceUrl: detail.track.sourceUrl || '',
+        coverUrl: detail.track.coverUrl || detail.track.thumbnail || ''
       });
       jbState.currentIndex = 0;
       window.jukeboxPlaylist = jbState.playlist;
     }
+    updateAlbumArt(jbState.playlist[jbState.currentIndex]);
     renderJukeboxPlaylist();
   }
 
@@ -1002,6 +1300,7 @@ window.addEventListener('widgets:playback', ev => {
 
   if (typeof detail.isPlaying === 'boolean') {
     jbState.isPlaying = detail.isPlaying;
+    if (detail.isPlaying) startRetroAudioVisualizer();
     if (pill) pill.textContent = detail.isPlaying ? 'WIDGET PLAY' : 'WIDGET PAUSE';
     if (sub && curTrack) {
       sub.textContent = detail.isPlaying
