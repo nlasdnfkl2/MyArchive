@@ -5,7 +5,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootController = 'v2026.11.30-strict-preload-gate-v2';
+  window.__MOD_VERSIONS.bootController = 'v2026.11.30-strict-preload-gate-v3';
 
   const SETUP_STORAGE_KEY = 'myarchive95_setup_v1';
   const RESPONSIVE_STYLE_ID = 'myarchive95-responsive-guard-style';
@@ -365,11 +365,11 @@
     if (overlay) overlay.style.display = 'flex';
 
     const bootOpts = { alreadyClicked: true, autoStart: true };
-    if (typeof window.__origStartBiosBootSequence === 'function') {
-      return window.__origStartBiosBootSequence(bootOpts);
-    }
     if (typeof window.startBiosBootSequence === 'function') {
       return window.startBiosBootSequence(bootOpts);
+    }
+    if (typeof window.__origStartBiosBootSequence === 'function') {
+      return window.__origStartBiosBootSequence(bootOpts);
     }
   }
 
@@ -394,6 +394,7 @@
     enterBootAfterStartClick();
   }
 
+  window.__startBootAfterPreloadConfirmed = startBootAfterPreloadConfirmed;
   window.__onBrutalPreloadReady = function () {
     window.__BRUTAL_PRELOAD_DONE = true;
     startBootAfterPreloadConfirmed();
