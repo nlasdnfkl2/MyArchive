@@ -1,11 +1,11 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Boot Lifecycle Controller (Stage Flow)
-// Flow: Tape Gate -> Preloader -> 3D CRT Animation -> BIOS -> Splash -> Logon
+// Flow: Preloader -> Forward Music & 3D CRT Animation -> BIOS -> Splash -> Logon
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootController = 'v2026.11.30-preload-gated-forward-music';
+  window.__MOD_VERSIONS.bootController = 'v2026.11.30-strict-preload-gate-v2';
 
   const SETUP_STORAGE_KEY = 'myarchive95_setup_v1';
   const RESPONSIVE_STYLE_ID = 'myarchive95-responsive-guard-style';
@@ -28,8 +28,8 @@
   let __postAnimSetupShown = false;
   let __postAnimSetupResumed = false;
   let __continueToBiosFn = null;
-  let __fallbackStartTimer = null;
-  let __preloaderPollTimer = null;
+  let __preloadWatcherTimer = null;
+  let __noPreloaderFallbackTimer = null;
 
   function applyResponsiveViewportGuard() {
     if (document.getElementById(RESPONSIVE_STYLE_ID)) return;
@@ -222,7 +222,6 @@
     return true;
   }
 
-  // BIOS 화면 진입 시에는 음악을 유지하고, BIOS가 끝나 스플래시/로그인이 나타나면 음악을 정지
   function observeBiosEndAppearance() {
     let wasBiosVisible = false;
 
@@ -326,7 +325,6 @@
     }
   }
 
-  // 3D 애니메이션 완료 후 ~ BIOS 화면 진입 직전에 호출되는 훅 (음악은 BIOS 종료 시까지 유지)
   function runBeforeBiosAfterAnimation(continueToBiosFn) {
     __continueToBiosFn = continueToBiosFn;
 
@@ -360,7 +358,7 @@
     __waitBootStarted = true;
     dismissPreClickStartScreen();
 
-    // 프리로더 종료 직후 순방향 음악 재생 시작
+    // 프리로더가 완전히 종료된 직후 순방향 음악 시작
     startForwardMusicSafely();
 
     const overlay = document.getElementById('os-boot-overlay');
@@ -378,24 +376,24 @@
   window.__enterBootAfterStartClick = enterBootAfterStartClick;
 
   function clearPreloadWatchTimers() {
-    if (__fallbackStartTimer) {
-      clearTimeout(__fallbackStartTimer);
-      __fallbackStartTimer = null;
+    if (__preloadWatcherTimer) {
+      clearInterval(__preloadWatcherTimer);
+      __preloadWatcherTimer = null;
     }
-    if (__preloaderPollTimer) {
-      clearInterval(__preloaderPollTimer);
-      __preloaderPollTimer = null;
+    if (__noPreloaderFallbackTimer) {
+      clearTimeout(__noPreloaderFallbackTimer);
+      __noPreloaderFallbackTimer = null;
     }
   }
 
   function startBootAfterPreloadConfirmed() {
+    if (window.__BRUTAL_PRELOAD_DONE !== true) return;
     clearPreloadWatchTimers();
     if (__firstScreenMounted || window.__ARCHIVE_LOGGED_IN || __waitBootStarted) return;
     __firstScreenMounted = true;
     enterBootAfterStartClick();
   }
 
-  // 프리로더 쪽에서 호출하는 훅: 프리로더가 끝난 뒤 순방향 음악과 부팅 시퀀스를 시작
   window.__onBrutalPreloadReady = function () {
     window.__BRUTAL_PRELOAD_DONE = true;
     startBootAfterPreloadConfirmed();
@@ -409,44 +407,33 @@
   }
 
   function startPreloaderCompletionWatcher() {
-    if (__preloaderPollTimer) return;
-    let sawPreloaderEl = Boolean(getActivePreloaderElement());
+    if (__preloadWatcherTimer) return;
 
-    __preloaderPollTimer = setInterval(() => {
+    __preloadWatcherTimer = setInterval(() => {
       if (window.__ARCHIVE_LOGGED_IN || __waitBootStarted || __firstScreenMounted) {
         clearPreloadWatchTimers();
         return;
       }
-
       if (window.__BRUTAL_PRELOAD_DONE === true) {
         startBootAfterPreloadConfirmed();
-        return;
       }
+    }, 120);
 
-      const curPreloader = getActivePreloaderElement();
-      if (curPreloader) {
-        sawPreloaderEl = true;
-        return;
-      }
-
-      // 프리로더가 이미 생성되었다가 DOM에서 제거된 경우 완료로 간주
-      if (sawPreloaderEl) {
+    // 프리로더 스크립트가 아예 없는 환경에서만 2.5초 후 완료 처리
+    __noPreloaderFallbackTimer = setTimeout(() => {
+      if (window.__BRUTAL_PRELOAD_DONE !== true && !getActivePreloaderElement()) {
         window.__BRUTAL_PRELOAD_DONE = true;
         startBootAfterPreloadConfirmed();
       }
-    }, 100);
-
-    // 프리로더가 아예 존재하지 않는 페이지 환경을 위한 안전 폴백
-    __fallbackStartTimer = setTimeout(() => {
-      if (!window.__ARCHIVE_LOGGED_IN && !__waitBootStarted && !__firstScreenMounted && !getActivePreloaderElement()) {
-        window.__BRUTAL_PRELOAD_DONE = true;
-        startBootAfterPreloadConfirmed();
-      }
-    }, 1800);
+    }, 2500);
   }
 
   function createControllerBiosWrapper(rawFn) {
     const wrapped = function (opts) {
+      // 프리로더가 아직 끝나지 않았다면 임의 조기 부팅 차단
+      if (window.__BRUTAL_PRELOAD_DONE !== true && getActivePreloaderElement()) {
+        return;
+      }
       if (!window.__ARCHIVE_LOGGED_IN) {
         setPreLoginLock(true);
       }
