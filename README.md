@@ -36,7 +36,7 @@ MyArchive/
 │   ├── boot-animation.js     # BIOS
 │   ├── boot-controller.js    # 흘러감의 미학
 │   ├── boot-login.js         # 조용한 로그온
-│   ├── boot-wait.js          # 시작 전 찰나
+│   ├── boot-wait.js          # 실험 부산물
 │   ├── browser-app.js        # 또 다른 웹 창
 │   ├── brutal-preloader.js   # 첫인상 프리로더
 │   ├── community-app.js      # 감상 광장
