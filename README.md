@@ -26,15 +26,15 @@ MyArchive/
 ├── js/
 │   ├── game/
 │   │   ├── hilo.js           # 별점 하이로우
-│   │   ├── minesweeper.js    # 8x8 지뢰밭
+│   │   ├── minesweeper.js    # 8x8 지뢰피하기
 │   │   ├── sec-ret-sprites.js# SEC-RET 픽셀 조각
-│   │   ├── sec-ret.js        # SEC-RET 방어선
+│   │   ├── sec-ret.js        # SEC-RET
 │   │   ├── solitaire.js      # 카드 솔리테어
 │   │   └── yut.js            # 레트로 윷놀이
 │   ├── EXIT.js               # 현실 도피
 │   ├── archive-app.js        # 감상 서가
-│   ├── boot-animation.js     # 빛과 BIOS의 문턱
-│   ├── boot-controller.js    # 흐름의 지휘자
+│   ├── boot-animation.js     # BIOS
+│   ├── boot-controller.js    # 흘러감의 미학
 │   ├── boot-login.js         # 조용한 로그온
 │   ├── boot-wait.js          # 시작 전 찰나
 │   ├── browser-app.js        # 또 다른 웹 창
