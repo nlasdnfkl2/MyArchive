@@ -3,11 +3,15 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootAnimation = 'v2026.11.30-music-until-bios-end';
+window.__MOD_VERSIONS.bootAnimation = 'v2026.11.30-3d-forward-until-bios-end';
 
 const ANIM_SETUP_KEY = 'myarchive95_setup_v1';
 const DEFAULT_ANIM_SETUP = { resolution: '100', theme: 'theme-teal', crt: true, sound: true };
 const THEME_CLASSES = ['theme-teal', 'theme-navy', 'theme-olive', 'theme-plum', 'theme-brick', 'theme-matrix', 'theme-grid'];
+
+// 기존 대기 화면(CLICK TO RETRACE)이 뜨지 않도록 차단
+window.mountPreClickStartScreen = function () {};
+window.__ARCHIVE_GATE_DISMISSED = true;
 
 function animSafeEsc(str) {
   if (typeof window.esc === 'function') return window.esc(str);
@@ -29,6 +33,15 @@ function getAnimAudioContext() {
   if (typeof window.getWaitAudioContext === 'function') return window.getWaitAudioContext();
   const Ctx = window.AudioContext || window.webkitAudioContext;
   return Ctx ? new Ctx() : null;
+}
+
+function startForwardMusicFor3dAnimation() {
+  if (!isAnimSoundEnabled()) return;
+  try {
+    if (typeof window.__startForwardMusicFor3dAnimation === 'function') {
+      window.__startForwardMusicFor3dAnimation();
+    }
+  } catch {}
 }
 
 function stopBootMusicAfterBios() {
@@ -198,7 +211,14 @@ function applyRetroBiosViewportStyle(biosEl) {
 
   const vgaWidth = 640, vgaHeight = 480;
   Object.assign(inner.style, {
-    width: `${vgaWidth}px`, height: `${vgaHeight}px`, position: 'absolute', top: '50\%', left: '50\%', boxSizing: 'border-box', padding: '18px 22px', fontSize: '15px', lineHeight: '1.38', letterSpacing: '0.02em', textShadow: '1px 0 0 rgba(255,255,255,0.14),0 0 5px rgba(180,220,255,0.22)' });  const updateScale = () => { const scale = Math.min((window.innerWidth \vert{}\vert{} vgaWidth) / vgaWidth, (window.innerHeight \vert{}\vert{} vgaHeight) / vgaHeight); inner.style.transform = `translate(-50\%,-50\%) scale(${scale.toFixed(4)})`;
+    width: `${vgaWidth}px`, height: `${vgaHeight}px`, position: 'absolute', top: '50%', left: '50%',
+    boxSizing: 'border-box', padding: '18px 22px', fontSize: '15px', lineHeight: '1.38', letterSpacing: '0.02em',
+    textShadow: '1px 0 0 rgba(255,255,255,0.14),0 0 5px rgba(180,220,255,0.22)'
+  });
+
+  const updateScale = () => {
+    const scale = Math.min((window.innerWidth || vgaWidth) / vgaWidth, (window.innerHeight || vgaHeight) / vgaHeight);
+    inner.style.transform = `translate(-50%,-50%) scale(${scale.toFixed(4)})`;
   };
   updateScale();
 
@@ -331,6 +351,11 @@ const easeInOutQuart = t => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t +
 function play3dCrtMonitorAnimation(options = {}) {
   return new Promise(resolve => {
     document.getElementById('retro-3d-crt-stage')?.remove();
+    document.getElementById('pre-click-start-screen')?.remove();
+    document.getElementById('pre-click-start-hit-layer')?.remove();
+
+    // 화면 돌아가는 3D CRT 애니메이션 진입 시 순방향 음악 재생 시작
+    startForwardMusicFor3dAnimation();
 
     const alreadyClicked = Boolean(options.alreadyClicked);
     const autoStart = alreadyClicked || options.autoStart !== false;
@@ -362,6 +387,7 @@ function play3dCrtMonitorAnimation(options = {}) {
     const turnDurationMs = 2650, zoomDurationMs = 2750;
 
     stage.addEventListener('click', () => {
+      startForwardMusicFor3dAnimation();
       if (rotationStarted) { finishIntro(); return; }
       rotationStarted = true;
       turnStartTime = performance.now();
