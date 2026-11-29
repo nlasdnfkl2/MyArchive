@@ -1,9 +1,10 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — 3D CRT Animation, BIOS POST, Splash & Text SETUP
+// (Centered Compact 3D CRT Monitor, No On-Screen Hint Text, Forward BGM)
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootAnimation = 'v2026.11.30-3d-forward-until-bios-end-fixed';
+window.__MOD_VERSIONS.bootAnimation = 'v2026.11.30-centered-compact-crt-forward-bgm';
 
 const ANIM_SETUP_KEY = 'myarchive95_setup_v1';
 const DEFAULT_ANIM_SETUP = { resolution: '100', theme: 'theme-teal', crt: true, sound: true };
@@ -42,11 +43,14 @@ function getAnimAudioContext() {
   return Ctx ? new Ctx() : null;
 }
 
+// 백그라운드 음악은 항상 순방향 재생 유지
 function triggerForwardMusicFor3dAnimation() {
   if (!isAnimSoundEnabled()) return;
   try {
     if (typeof window.__startForwardMusicFor3dAnimation === 'function') {
       window.__startForwardMusicFor3dAnimation();
+    } else if (typeof window.__playForwardBootMusic === 'function') {
+      window.__playForwardBootMusic();
     }
   } catch {}
 }
@@ -205,7 +209,7 @@ function applyRetroBiosViewportStyle(biosEl) {
   if (!inner) {
     inner = document.createElement('div');
     inner.className = 'retro-bios-vga-inner';
-    while (biosEl.firstChild) inner.appendChild(biosEl.firstChild);
+    while (biosEl.firstChild) inner.appendChild(inner.firstChild);
     biosEl.appendChild(inner);
   }
 
@@ -344,7 +348,6 @@ function buildLowPolyCrt3dGroup(THREE) {
   return root;
 }
 
-const easeInOutCubic = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeInOutQuart = t => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2);
 
 function play3dCrtMonitorAnimation(options = {}) {
@@ -360,11 +363,6 @@ function play3dCrtMonitorAnimation(options = {}) {
     const stage = document.createElement('div');
     stage.id = 'retro-3d-crt-stage';
     stage.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:#000000;opacity:1;transition:opacity 0.25s ease;cursor:grab;user-select:none;touch-action:none;';
-
-    const hintEl = document.createElement('div');
-    hintEl.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1000001;pointer-events:none;color:#d8e4f0;background:rgba(0,0,0,0.68);border:1px solid rgba(255,255,255,0.25);padding:6px 14px;font-size:12px;letter-spacing:0.04em;font-family:"DungGeunMo","Galmuri11","Fixedsys",monospace;white-space:nowrap;';
-    hintEl.textContent = 'DRAG / MOVE POINTER TO LOOK AROUND · CLICK CRT MONITOR TO BOOT BIOS';
-    stage.appendChild(hintEl);
 
     document.body.appendChild(stage);
 
@@ -404,7 +402,7 @@ function play3dCrtMonitorAnimation(options = {}) {
       if (triggeredBoot || finished) return;
       triggeredBoot = true;
       bootStartTime = performance.now();
-      hintEl.textContent = 'BOOTING BIOS...';
+      triggerForwardMusicFor3dAnimation();
       window.playButtonClickSound?.({ gapSec: 0.068, volume: 1.05 });
     };
 
@@ -418,9 +416,10 @@ function play3dCrtMonitorAnimation(options = {}) {
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x000000);
 
+        // 화면 정중앙에 축소 배치되도록 카메라 거리 조정
         const camera = new THREE.PerspectiveCamera(42, width / height, 0.05, 100);
-        const baseCamPos = new THREE.Vector3(0, 0.15, 6.2);
-        const baseLookAt = new THREE.Vector3(0, -0.05, 0);
+        const baseCamPos = new THREE.Vector3(0, 0, 8.6);
+        const baseLookAt = new THREE.Vector3(0, 0, 0);
         camera.position.copy(baseCamPos);
         camera.lookAt(baseLookAt);
 
@@ -435,7 +434,8 @@ function play3dCrtMonitorAnimation(options = {}) {
         const rimLight = new THREE.DirectionalLight(0x9ec5ff, 0.95); rimLight.position.set(-5.0, 2.0, -4.0); scene.add(rimLight);
 
         const crtModel = buildLowPolyCrt3dGroup(THREE);
-        crtModel.position.set(0, -0.05, 0);
+        crtModel.scale.setScalar(0.76);
+        crtModel.position.set(0, 0, 0);
         crtModel.rotation.set(0, 0, 0);
         crtModel.visible = true;
         scene.add(crtModel);
@@ -474,11 +474,9 @@ function play3dCrtMonitorAnimation(options = {}) {
 
           if (isDragging) {
             movedDistance += Math.hypot(dxFromLast, dyFromLast);
-            // 드래그로 시야 회전
             targetYaw = Math.max(-0.95, Math.min(0.95, targetYaw + dxFromLast * 0.0055));
             targetPitch = Math.max(-0.55, Math.min(0.55, targetPitch + dyFromLast * 0.0045));
           } else {
-            // 비드래그 마우스 이동 시 은은한 시야 패럴랙스
             const nx = (e.clientX / (window.innerWidth || 1)) * 2 - 1;
             const ny = (e.clientY / (window.innerHeight || 1)) * 2 - 1;
             targetYaw = nx * 0.35;
@@ -496,7 +494,6 @@ function play3dCrtMonitorAnimation(options = {}) {
           const overMonitor = isPointerOverMonitor(e.clientX, e.clientY);
           stage.style.cursor = overMonitor ? 'pointer' : 'grab';
 
-          // 드래그가 아닌 클릭일 때만 모니터 클릭 여부 판정
           if (!triggeredBoot && totalMove < 7 && overMonitor) {
             triggerMonitorBoot();
           }
@@ -527,23 +524,22 @@ function play3dCrtMonitorAnimation(options = {}) {
           currentPitch += (targetPitch - currentPitch) * 0.12;
 
           if (!triggeredBoot) {
-            // 시야 이동에 맞춰 카메라 위치/응시점 갱신 (자동 회전/줌 없음)
-            const radius = 6.2;
+            const radius = 8.6;
             camera.position.x = Math.sin(currentYaw) * radius;
             camera.position.z = Math.cos(currentYaw) * radius;
-            camera.position.y = 0.15 + Math.sin(currentPitch) * 2.4;
+            camera.position.y = Math.sin(currentPitch) * 2.8;
             camera.lookAt(baseLookAt);
           } else {
             const elapsed = Math.max(0, now - bootStartTime);
             const zEase = easeInOutQuart(Math.min(1, elapsed / bootZoomDurationMs));
-            const startX = Math.sin(currentYaw) * 6.2;
-            const startY = 0.15 + Math.sin(currentPitch) * 2.4;
-            const startZ = Math.cos(currentYaw) * 6.2;
+            const startX = Math.sin(currentYaw) * 8.6;
+            const startY = Math.sin(currentPitch) * 2.8;
+            const startZ = Math.cos(currentYaw) * 8.6;
 
             camera.position.x = startX * (1 - zEase);
-            camera.position.y = startY * (1 - zEase) + 0.01 * zEase;
-            camera.position.z = startZ * (1 - zEase) + 1.85 * zEase;
-            camera.lookAt(0, 0.01 * zEase, 0.65 * zEase);
+            camera.position.y = startY * (1 - zEase);
+            camera.position.z = startZ * (1 - zEase) + 2.2 * zEase;
+            camera.lookAt(0, 0, 0.5 * zEase);
 
             if (elapsed >= bootZoomDurationMs) {
               finishIntro();
@@ -650,6 +646,8 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
   state.bootSeqId = activeSeqId;
   state.stage = 'bios';
 
+  triggerForwardMusicFor3dAnimation();
+
   const overlay = document.getElementById('os-boot-overlay');
   if (overlay) overlay.style.display = 'flex';
 
@@ -707,7 +705,6 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
     }
   };
 
-  // BIOS 화면 종료 시점: 스플래시/로그인으로 넘어가면서 순방향 음악 정지
   const advanceToSplash = () => {
     if (advancedFromBios || activeSeqId !== state.bootSeqId) return;
     advancedFromBios = true;
@@ -754,7 +751,7 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
     { delay: 760, text: 'Initializing Sound Blaster 16  ... Port 220H IRQ 5 DMA 1 [OK]', tick: true },
     { delay: 1040, text: 'Connecting Archive Host        ... Network Drive Mounted [OK]', tick: true },
     { delay: 1320, text: 'Verifying DMI Pool Data ........ Update Success', tick: false },
-    { delay: 1600, text: 'Starting MY-ARCHIVE 95... (Click or press any key to continue)', tick: false, accent: true }
+    { delay: 1600, text: 'Starting MY-ARCHIVE 95...', tick: false, accent: true }
   ];
 
   postSteps.forEach(step => {
