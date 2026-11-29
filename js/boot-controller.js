@@ -5,13 +5,23 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootController = 'v2026.11.30-music-until-bios-end';
+  window.__MOD_VERSIONS.bootController = 'v2026.11.30-music-until-bios-end-verified';
 
   const SETUP_STORAGE_KEY = 'myarchive95_setup_v1';
   const RESPONSIVE_STYLE_ID = 'myarchive95-responsive-guard-style';
 
   window.__ARCHIVE_LOGGED_IN = false;
   window.__ARCHIVE_GATE_DISMISSED = true;
+  if (typeof window.mountPreClickStartScreen !== 'function' || window.mountPreClickStartScreen.__bypassed !== true) {
+    const bypassedMount = function (onStart) {
+      if (typeof onStart === 'function') {
+        try { onStart(); } catch {}
+      }
+    };
+    bypassedMount.__bypassed = true;
+    window.mountPreClickStartScreen = bypassedMount;
+  }
+
   let __waitBootStarted = false;
   let __firstScreenMounted = false;
   let __stageMusicStopped = false;
@@ -339,14 +349,19 @@
     __waitBootStarted = true;
     dismissPreClickStartScreen();
 
+    if (typeof window.__startForwardMusicFor3dAnimation === 'function') {
+      try { window.__startForwardMusicFor3dAnimation(); } catch {}
+    }
+
     const overlay = document.getElementById('os-boot-overlay');
     if (overlay) overlay.style.display = 'flex';
 
+    const bootOpts = { alreadyClicked: true, autoStart: true };
     if (typeof window.__origStartBiosBootSequence === 'function') {
-      return window.__origStartBiosBootSequence({ alreadyClicked: true });
+      return window.__origStartBiosBootSequence(bootOpts);
     }
     if (typeof window.startBiosBootSequence === 'function') {
-      return window.startBiosBootSequence({ alreadyClicked: true });
+      return window.startBiosBootSequence(bootOpts);
     }
   }
 
@@ -361,13 +376,14 @@
   window.__onBrutalPreloadReady = mountWaitScreenAfterPreload;
 
   function createControllerBiosWrapper(rawFn) {
-    const wrapped = function () {
+    const wrapped = function (opts) {
       if (!window.__ARCHIVE_LOGGED_IN) {
         setPreLoginLock(true);
       }
       const overlay = document.getElementById('os-boot-overlay');
       if (overlay) overlay.style.display = 'flex';
-      return rawFn.apply(this, arguments);
+      const mergedOpts = Object.assign({ alreadyClicked: true, autoStart: true }, opts || {});
+      return rawFn.call(this, mergedOpts);
     };
     wrapped.__bootControllerWrapped = true;
     return wrapped;
@@ -377,10 +393,11 @@
     if (typeof window.startBiosBootSequence === 'function' && !window.startBiosBootSequence.__bootControllerWrapped) {
       window.__origStartBiosBootSequence = window.startBiosBootSequence;
       window.startBiosBootSequence = createControllerBiosWrapper(window.__origStartBiosBootSequence);
-      window.__runActualBiosSequence = function () {
+      window.__runActualBiosSequence = function (opts) {
         const overlay = document.getElementById('os-boot-overlay');
         if (overlay) overlay.style.display = 'flex';
-        return window.__origStartBiosBootSequence.apply(window, arguments);
+        const mergedOpts = Object.assign({ alreadyClicked: true, autoStart: true }, opts || {});
+        return window.__origStartBiosBootSequence.call(window, mergedOpts);
       };
     }
 
