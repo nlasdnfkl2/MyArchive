@@ -1,10 +1,11 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — SEC-RET (1-Sec Turn Chess Return Defense + Leaderboard + Icon Patch)
+// (Self-Explanatory Visual UI, No Text Explanations, Retro Scanline & Pulse Effects)
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.secRet = 'v2026.11.26-sec-ret-v4-action-ui';
+  window.__MOD_VERSIONS.secRet = 'v2026.11.30-sec-ret-v5-visual-retro-fx';
 
   window.GamePackModules = window.GamePackModules || {};
 
@@ -18,7 +19,7 @@
   const BOARD_SIZE = 7;
   const MAX_LEVEL = 30;
   const MAX_DICE = 3;
-  const STEP_MS = 260;
+  const STEP_MS = 240;
   const CHOICE_LEVELS = new Set([2, 3, 4, 5, 7, 9, 12, 15, 18, 20, 23, 27, 30]);
 
   const SECRET_EXE_ICON_SVG = `
@@ -130,32 +131,85 @@
       #${SECRET_WIN_ID} .win-body {
         overflow-x: hidden;
       }
+
+      /* 레트로 CRT 스캔라인 & 비네트 */
+      .sec-retro-stage {
+        position: relative;
+        overflow: hidden;
+      }
+      .sec-retro-crt-layer {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 15;
+        background:
+          repeating-linear-gradient(
+            to bottom,
+            rgba(0, 0, 0, 0.14) 0px,
+            rgba(0, 0, 0, 0.14) 1px,
+            rgba(255, 255, 255, 0.02) 1px,
+            rgba(255, 255, 255, 0.02) 3px
+          ),
+          radial-gradient(circle at center, transparent 66%, rgba(0, 0, 0, 0.28) 100%);
+      }
+
       @keyframes secBoardShake {
         0%, 100% { transform: translate(0, 0); }
-        25% { transform: translate(-3px, 2px); }
-        50% { transform: translate(3px, -2px); }
-        75% { transform: translate(-2px, -1px); }
+        20% { transform: translate(-4px, 2px); }
+        40% { transform: translate(4px, -2px); }
+        60% { transform: translate(-3px, -2px); }
+        80% { transform: translate(3px, 2px); }
       }
       @keyframes secHitFlash {
-        0% { transform: scale(1.18); filter: brightness(1.7); }
+        0% { transform: scale(1.22); filter: brightness(2.1) contrast(1.3); }
+        50% { transform: scale(0.92); filter: brightness(1.5); }
         100% { transform: scale(1); filter: brightness(1); }
       }
       @keyframes secFloatUp {
-        0% { transform: translateY(4px) scale(0.92); opacity: 1; }
-        100% { transform: translateY(-10px) scale(1.06); opacity: 0.95; }
+        0% { transform: translateY(5px) scale(0.85); opacity: 1; }
+        70% { transform: translateY(-10px) scale(1.08); opacity: 1; }
+        100% { transform: translateY(-16px) scale(1); opacity: 0; }
       }
+      @keyframes secTargetPulse {
+        0%, 100% { box-shadow: inset 0 0 0 2px #008000, 0 0 0 0 rgba(57, 255, 20, 0.55); }
+        50% { box-shadow: inset 0 0 0 2px #ffe600, 0 0 8px 1px rgba(255, 230, 0, 0.65); }
+      }
+      @keyframes secBeamFlash {
+        0% { opacity: 0.78; transform: scale(1.08); }
+        100% { opacity: 0.22; transform: scale(1); }
+      }
+      @keyframes secHeroBob {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-2px); }
+      }
+
       .sec-board-shake {
-        animation: secBoardShake 0.22s linear;
+        animation: secBoardShake 0.24s steps(4);
       }
       .sec-cell-hit {
-        animation: secHitFlash 0.24s ease-out;
+        animation: secHitFlash 0.26s steps(3);
       }
       .sec-dmg-pop {
-        animation: secFloatUp 0.45s ease-out forwards;
+        animation: secFloatUp 0.55s steps(5) forwards;
+      }
+      .sec-beam-fx {
+        animation: secBeamFlash 0.3s steps(3) forwards;
+      }
+      .sec-hero-idle {
+        animation: secHeroBob 1.1s steps(2) infinite;
+      }
+      .sec-move-tile {
+        animation: secTargetPulse 1.2s ease-in-out infinite;
       }
       .sec-move-tile:hover {
-        filter: brightness(1.08);
-        box-shadow: inset 0 0 0 2px #111111;
+        filter: brightness(1.12);
+        box-shadow: inset 0 0 0 2px #111111, 0 0 10px rgba(255, 230, 0, 0.85) !important;
+        z-index: 6;
+      }
+      .sec-choice-card:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 4px 4px 0 #111111 !important;
+        background: #fff9db !important;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -165,9 +219,9 @@
     {
       id: 'mult_atk',
       kind: 'mult',
-      badge: '곱증가 ×',
+      badge: 'ATK ×1.25',
       name: '초시계 증폭기',
-      desc: '기본 공격력에 ×1.25 곱연산 적용',
+      statLine: '공격력 ×1.25',
       apply(st) {
         st.multAtk = +(st.multAtk * 1.25).toFixed(3);
       }
@@ -175,9 +229,9 @@
     {
       id: 'mult_hp',
       kind: 'mult',
-      badge: '곱증가 ×',
+      badge: 'HP ×1.30',
       name: '강철 기어 코어',
-      desc: '최대 체력 ×1.30 곱증가 및 현재 체력 30% 회복',
+      statLine: '최대HP ×1.30 · HP +30%',
       apply(st) {
         st.multHp = +(st.multHp * 1.3).toFixed(3);
         const maxHp = getMaxHp(st);
@@ -187,9 +241,9 @@
     {
       id: 'mult_crit',
       kind: 'mult',
-      badge: '곱증가 ×',
+      badge: 'CRIT ×1.35',
       name: '임계 회심 배율기',
-      desc: '치명타 피해 ×1.35 곱증가 및 치명타 확률 +10%',
+      statLine: '치명타 ×1.35 · 확률 +10%',
       apply(st) {
         st.multCritDmg = +(st.multCritDmg * 1.35).toFixed(3);
         st.critChance = Math.min(0.85, +(st.critChance + 0.1).toFixed(2));
@@ -198,9 +252,9 @@
     {
       id: 'mult_ret_power',
       kind: 'mult',
-      badge: '곱증가 ×',
+      badge: 'RET ×1.35',
       name: '회귀 위상 증폭',
-      desc: 'RET 잔상·역행 공격 위력 ×1.35 곱증가',
+      statLine: 'RET 위력 ×1.35',
       apply(st) {
         st.multRet = +(st.multRet * 1.35).toFixed(3);
       }
@@ -208,9 +262,9 @@
     {
       id: 'jump_to_next_choice',
       kind: 'jump',
-      badge: '레벨 도약',
-      name: '타임 리프 (Time Leap)',
-      desc: '다음 능력 선택 레벨까지 즉시 레벨업 및 누적 스탯 획득',
+      badge: 'LEAP → 분기',
+      name: '타임 리프',
+      statLine: '다음 분기 레벨 즉시 도달',
       apply(st, api) {
         api.jumpToNextChoiceLevel();
       }
@@ -218,9 +272,9 @@
     {
       id: 'jump_plus_two',
       kind: 'jump',
-      badge: '레벨 도약',
+      badge: 'LV +2',
       name: '파라독스 점프',
-      desc: '즉시 +2 레벨 상승 및 해당 레벨 기본 능력치 일괄 반영',
+      statLine: '즉시 +2 레벨 상승',
       apply(st, api) {
         api.gainLevels(2, true);
       }
@@ -229,9 +283,9 @@
       id: 'atk_rook',
       kind: 'attack',
       spriteKey: 'rook',
-      badge: '룩(ROOK) 공격',
+      badge: 'ROOK +',
       name: '룩 직선 참격빔',
-      desc: '매 1초마다 상·하·좌·우 직선 라인에 참격 발사 (없으면 획득, 있으면 위력 +35%)',
+      statLine: '상하좌우 3칸 참격 (1s)',
       apply(st) {
         st.attacks.rook = (st.attacks.rook || 0) + 1;
       }
@@ -240,9 +294,9 @@
       id: 'atk_bishop',
       kind: 'attack',
       spriteKey: 'bishop',
-      badge: '비숍(BISHOP) 공격',
+      badge: 'BISHOP +',
       name: '비숍 대각 프리즘',
-      desc: '매 1초마다 4개 대각선 방향으로 광선 발사 (없으면 획득, 있으면 위력 +35%)',
+      statLine: '대각 3칸 광선 (1s)',
       apply(st) {
         st.attacks.bishop = (st.attacks.bishop || 0) + 1;
       }
@@ -251,9 +305,9 @@
       id: 'atk_knight',
       kind: 'attack',
       spriteKey: 'knight',
-      badge: '나이트(KNIGHT) 공격',
+      badge: 'KNIGHT +',
       name: '나이트 L자 충격파',
-      desc: '매 1초마다 L자(나이트) 오프셋 지점에 충격파 타격 (없으면 획득, 있으면 위력 +40%)',
+      statLine: 'L자 8방향 타격 (1s)',
       apply(st) {
         st.attacks.knight = (st.attacks.knight || 0) + 1;
       }
@@ -262,9 +316,9 @@
       id: 'atk_queen',
       kind: 'attack',
       spriteKey: 'queen',
-      badge: '퀸(QUEEN) 공격',
+      badge: 'QUEEN +',
       name: '퀸 전방위 왕관파',
-      desc: '2초마다 주변 8방향 전방위 파동 방출 (없으면 획득, 있으면 위력 +40%)',
+      statLine: '주변 8칸 파동 (2s)',
       apply(st) {
         st.attacks.queen = (st.attacks.queen || 0) + 1;
       }
@@ -273,9 +327,9 @@
       id: 'atk_ret_echo',
       kind: 'attack',
       spriteKey: 'retEchoStrike',
-      badge: 'RET 공격',
-      name: '회귀 잔상 공명(RET)',
-      desc: '2초 전 위치의 RET 잔상에서도 동시 파동 공격 (없으면 획득, 있으면 위력 +40%)',
+      badge: 'RET ECHO',
+      name: '회귀 잔상 공명',
+      statLine: '2초 전 잔상 십자 타격',
       apply(st) {
         st.attacks.retEcho = (st.attacks.retEcho || 0) + 1;
       }
@@ -284,9 +338,9 @@
       id: 'atk_ret_wave',
       kind: 'attack',
       spriteKey: 'retRewindWave',
-      badge: 'RET 공격',
-      name: '역행 펄스(RET-WAVE)',
-      desc: '3초마다 주변 적에게 시간 역행 피해 및 1칸 밀어내기 (없으면 획득, 있으면 강화)',
+      badge: 'RET WAVE',
+      name: '역행 펄스',
+      statLine: '주변 8칸 역행 + 넉백 (3s)',
       apply(st) {
         st.attacks.retWave = (st.attacks.retWave || 0) + 1;
       }
@@ -294,9 +348,9 @@
     {
       id: 'move_knight_leap',
       kind: 'defense',
-      badge: '체스 기동',
+      badge: 'MOVE L',
       name: '나이트 도약 기동',
-      desc: '체스 나이트(L자) 칸으로도 이동 가능 (없으면 해금, 있으면 도약 추가타)',
+      statLine: 'L자 이동 칸 추가',
       apply(st) {
         st.moveModes.knight = (st.moveModes.knight || 0) + 1;
       }
@@ -304,9 +358,9 @@
     {
       id: 'move_line_dash',
       kind: 'defense',
-      badge: '체스 기동',
-      name: '룩·비숍 2칸 활주',
-      desc: '직선·대각선 2칸 이동 칸 추가 해금 (없으면 해금, 있으면 사거리 +1)',
+      badge: 'DASH +1',
+      name: '직선·대각 활주',
+      statLine: '연속 이동 사거리 증가',
       apply(st) {
         st.moveModes.dashRange = (st.moveModes.dashRange || 0) + 1;
       }
@@ -314,9 +368,9 @@
     {
       id: 'def_return_3s',
       kind: 'defense',
-      badge: 'RET 방어',
-      name: '3초 전 귀환(3S RETURN)',
-      desc: '체력이 0이 되거나 위기 시 3초 전 위치·체력으로 자동 회귀 (쿨다운 8초)',
+      badge: '3S RETURN',
+      name: '3초 전 귀환',
+      statLine: '치명타/위기 시 3초 전 회귀',
       apply(st) {
         st.defenses.return3s = (st.defenses.return3s || 0) + 1;
         st.returnCooldown = 0;
@@ -325,9 +379,9 @@
     {
       id: 'def_chrono_slow',
       kind: 'defense',
-      badge: '방어/제어',
+      badge: 'SLOW 0.5×',
       name: '시간 둔화 장판',
-      desc: '인접 적의 이동을 지연시켜 2초마다 1칸 이동하도록 감속',
+      statLine: '적 이동 주기 2초로 감속',
       apply(st) {
         st.defenses.chronoSlow = (st.defenses.chronoSlow || 0) + 1;
       }
@@ -335,9 +389,9 @@
     {
       id: 'def_aegis_shield',
       kind: 'defense',
-      badge: '방어/보호막',
+      badge: 'SHD +',
       name: '에기스 실드',
-      desc: '4초마다 보호막을 생성해 피해를 먼저 흡수 (강화 시 보호막량 증가)',
+      statLine: '4초마다 보호막 생성',
       apply(st) {
         st.defenses.aegis = (st.defenses.aegis || 0) + 1;
         st.shield = Math.max(st.shield, getShieldGain(st));
@@ -346,9 +400,9 @@
     {
       id: 'def_thorn_gear',
       kind: 'defense',
-      badge: '방어/반사',
+      badge: 'ARM +2',
       name: '가시 톱니 방패',
-      desc: '피격 시 주변 적에게 반사 피해 및 방어력 +2',
+      statLine: '방어 +2 · 피격 반사',
       apply(st) {
         st.defenses.thorn = (st.defenses.thorn || 0) + 1;
         st.baseArmor += 2;
@@ -501,7 +555,7 @@
       ],
       enemies: [],
       fxCells: new Map(),
-      logs: ['[0s] SEC-RET 기동! 초록/하늘/주황 칸을 눌러 1초씩 전진하세요.']
+      logs: ['00s · BOOT OK']
     };
     st.hp = getMaxHp(st);
     st.history[0].hp = st.hp;
@@ -735,7 +789,7 @@
       const lv = st.choiceQueue.shift();
       st.pendingChoices = rollAbilityChoices(st);
       st.status = 'choosing';
-      pushLog(st, `[Lv.${lv}] 능력 분기점 도달! 3개 중 1개를 선택하세요.`);
+      pushLog(st, `${st.sec}s · LV.${lv} PICK`);
     }
   }
 
@@ -752,7 +806,7 @@
     const dmg = Math.max(1, Math.round(rawDmg * (isCrit ? st.multCritDmg : 1)));
     enemy.hp -= dmg;
     st.shakeBoard = true;
-    markFx(st, enemy.x, enemy.y, isCrit ? '#ffe600' : color, label || (isCrit ? `${dmg}!!` : `-${dmg}`), true);
+    markFx(st, enemy.x, enemy.y, isCrit ? '#ffe600' : color, label || (isCrit ? `${dmg}!` : `-${dmg}`), true);
 
     if (enemy.hp <= 0) {
       enemy.hp = 0;
@@ -773,18 +827,19 @@
       const absorbed = Math.min(st.shield, dmg);
       st.shield -= absorbed;
       dmg -= absorbed;
-      markFx(st, st.x, st.y, '#05d9e8', `SHD -${absorbed}`, true);
+      markFx(st, st.x, st.y, '#05d9e8', `-${absorbed}`, true);
     }
 
     if (dmg > 0) {
       st.hp = Math.max(0, st.hp - dmg);
       st.shakeBoard = true;
       markFx(st, st.x, st.y, '#ff4757', `-${dmg}`, true);
+      pushLog(st, `${st.sec}s · HIT -${dmg}`);
     }
 
     if (st.defenses.thorn > 0 && fromEnemy && fromEnemy.hp > 0) {
       const thornDmg = Math.max(4, Math.round(getAtk(st) * 0.45 * st.defenses.thorn));
-      damageEnemy(st, fromEnemy, thornDmg, '#a29bfe', `THN ${thornDmg}`);
+      damageEnemy(st, fromEnemy, thornDmg, '#a29bfe', `${thornDmg}`);
     }
 
     if (st.hp <= 0 && st.defenses.return3s > 0 && st.returnCooldown <= 0) {
@@ -796,15 +851,15 @@
       st.hp = Math.min(getMaxHp(st), restoreHp);
       st.shield = Math.max(st.shield, snap.shield || 0);
       st.returnCooldown = Math.max(4, 9 - st.defenses.return3s);
-      markFx(st, st.x, st.y, '#39ff14', 'RETURN 3S!', true);
-      pushLog(st, `[${st.sec}s] 3S RETURN 발동! ${snap.sec}s 시점으로 회귀했습니다.`);
+      markFx(st, st.x, st.y, '#39ff14', `RET ${snap.sec}s`, true);
+      pushLog(st, `${st.sec}s · RET → ${snap.sec}s`);
       return;
     }
 
     if (st.hp <= 0) {
       st.hp = 0;
       st.status = 'gameover';
-      pushLog(st, `[${st.sec}s] 기물 파괴! (도달 Lv.${st.level}, 처치 ${st.kills})`);
+      pushLog(st, `${st.sec}s · KO · LV.${st.level}`);
     }
   }
 
@@ -1005,7 +1060,7 @@
     async function submitScoreNow(playerNameInput = '') {
       const playerName = String(playerNameInput || getCurrentPlayerName() || '공용').trim().slice(0, 20) || '공용';
       const score = computeScore(state);
-      lbStatusMsg = '리더보드 등록 중...';
+      lbStatusMsg = 'SYNC...';
       paint();
 
       try {
@@ -1014,19 +1069,19 @@
           score,
           wave: Math.max(1, Math.floor(state.sec / 5) + 1),
           turns: state.sec,
-          mode: `Lv.${state.level} / ${state.kills}킬`,
+          mode: `LV.${state.level} · ${state.kills}K`,
           note: state.pickedHistory.slice(-2).join(', ')
         });
         if (destroyed) return;
         if (res && res.status === 'success') {
           state.scoreSubmittedForRun = true;
           if (Array.isArray(res.entries)) leaderboard = res.entries;
-          lbStatusMsg = res.rank ? `등록 완료! 현재 ${res.rank}위 (${score}점)` : `등록 완료! (${score}점)`;
+          lbStatusMsg = res.rank ? `#${res.rank} · ${score}PTS` : `${score}PTS OK`;
         } else {
-          lbStatusMsg = (res && res.message) || '리더보드 등록에 실패했습니다.';
+          lbStatusMsg = (res && res.message) || 'ERR';
         }
       } catch {
-        lbStatusMsg = '네트워크 오류로 리더보드에 등록하지 못했습니다.';
+        lbStatusMsg = 'OFFLINE';
       }
       paint();
     }
@@ -1053,7 +1108,7 @@
         if (targetLv > state.level) {
           const diff = targetLv - state.level;
           triggerLevelUp(state, diff);
-          pushLog(state, `[TIME LEAP] Lv.${targetLv} 분기점까지 단숨에 도약!`);
+          pushLog(state, `${state.sec}s · LEAP→LV.${targetLv}`);
         }
       }
     };
@@ -1088,7 +1143,7 @@
       if (state.defenses.aegis > 0 && state.sec % 4 === 0) {
         const gain = getShieldGain(state);
         state.shield = Math.max(state.shield, gain);
-        markFx(state, state.x, state.y, '#05d9e8', `+SHD ${gain}`);
+        markFx(state, state.x, state.y, '#05d9e8', `+${gain}`);
       }
 
       if (typeof playTone === 'function') playTone('click');
@@ -1111,7 +1166,7 @@
           }
           if (state.status !== 'gameover' && state.level >= MAX_LEVEL && state.sec >= 60) {
             state.status = 'victory';
-            pushLog(state, `[${state.sec}s] Lv.30 & 60초 생존 달성! SEC-RET 마스터!`);
+            pushLog(state, `${state.sec}s · CLEAR!`);
           }
           flushChoiceQueue(state);
           busyTurn = false;
@@ -1130,7 +1185,7 @@
       state.pickedHistory.push(card.name);
       state.pendingChoices = null;
       state.status = 'playing';
-      pushLog(state, `[선택] '${card.name}' 능력 적용 완료.`);
+      pushLog(state, `${state.sec}s · +${card.badge}`);
 
       if (typeof playTone === 'function') playTone('win');
       flushChoiceQueue(state);
@@ -1143,7 +1198,7 @@
       state.diceLeft -= 1;
       state.pendingChoices = rollAbilityChoices(state);
       if (typeof playTone === 'function') playTone('click');
-      pushLog(state, `[DICE] 다이스를 굴려 새 능력을 불러왔습니다. (남은 다이스: ${state.diceLeft}/${MAX_DICE})`);
+      pushLog(state, `${state.sec}s · DICE (${state.diceLeft}/${MAX_DICE})`);
       paint();
     }
 
@@ -1162,24 +1217,24 @@
       const topRows = (Array.isArray(leaderboard) ? leaderboard : []).slice(0, 8);
 
       return `
-        <div class="sunken-box" style="margin-top:10px;padding:8px;background:#ffffff;font-size:0.74rem;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;border-bottom:1px solid #808080;padding-bottom:4px;">
-            <strong style="color:#000080;">SEC-RET 리더보드 (현재 점수: ${curScore}점)</strong>
+        <div class="sunken-box" style="margin-top:8px;padding:7px;background:#ffffff;font-size:0.72rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;border-bottom:1px solid #808080;padding-bottom:4px;">
+            <strong style="color:#000080;">RANK · ${curScore}PTS</strong>
             <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-              <input type="text" id="secret-player-input" value="${esc(getCurrentPlayerName())}" maxlength="20" placeholder="닉네임" style="width:88px;padding:2px 5px;font-size:0.72rem;border:1.5px solid #111;" />
-              <button type="button" class="btn95 sm green" id="secret-submit-score-btn">점수 등록</button>
-              <button type="button" class="btn95 sm" id="secret-refresh-lb-btn">새로고침</button>
+              <input type="text" id="secret-player-input" value="${esc(getCurrentPlayerName())}" maxlength="20" style="width:82px;padding:2px 5px;font-size:0.7rem;border:1.5px solid #111;" />
+              <button type="button" class="btn95 sm green" id="secret-submit-score-btn">SAVE</button>
+              <button type="button" class="btn95 sm" id="secret-refresh-lb-btn">↻</button>
             </div>
           </div>
-          ${lbStatusMsg ? `<div style="margin-bottom:6px;font-size:0.71rem;font-weight:800;color:#000080;">${esc(lbStatusMsg)}</div>` : ''}
+          ${lbStatusMsg ? `<div style="margin-bottom:4px;font-size:0.7rem;font-weight:900;color:#000080;">${esc(lbStatusMsg)}</div>` : ''}
           ${topRows.length === 0
-            ? `<div style="padding:10px;text-align:center;color:#555;">등록된 리더보드 기록이 없습니다.</div>`
+            ? `<div style="padding:8px;text-align:center;color:#666;">---</div>`
             : `
-              <div style="max-height:140px;overflow-y:auto;">
+              <div style="max-height:128px;overflow-y:auto;">
                 ${topRows.map((row, idx) => `
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;border-bottom:1px solid #e5e5e5;font-family:var(--font-mono,Consolas,monospace);font-size:0.71rem;">
-                    <span><strong>#${idx + 1} ${esc(row.player || '익명')}</strong> · ${esc(row.mode || '-')} · ${esc(row.turns ?? 0)}s</span>
-                    <strong style="color:#b30000;">${esc(row.score ?? 0)}점</strong>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:3px 5px;border-bottom:1px solid #e5e5e5;font-family:var(--font-mono,Consolas,monospace);font-size:0.7rem;">
+                    <span><strong>#${idx + 1} ${esc(row.player || 'ANON')}</strong> · ${esc(row.mode || '-')} · ${esc(row.turns ?? 0)}s</span>
+                    <strong style="color:#b30000;">${esc(row.score ?? 0)}</strong>
                   </div>
                 `).join('')}
               </div>
@@ -1190,43 +1245,33 @@
     }
 
     function renderAbilitySummaryBar(st) {
-      const atkBadges = [];
-      if (st.attacks.rook > 0) atkBadges.push(`룩×${st.attacks.rook}`);
-      if (st.attacks.bishop > 0) atkBadges.push(`비숍×${st.attacks.bishop}`);
-      if (st.attacks.knight > 0) atkBadges.push(`나이트×${st.attacks.knight}`);
-      if (st.attacks.queen > 0) atkBadges.push(`퀸×${st.attacks.queen}`);
-      if (st.attacks.retEcho > 0) atkBadges.push(`RET잔상×${st.attacks.retEcho}`);
-      if (st.attacks.retWave > 0) atkBadges.push(`RET역행×${st.attacks.retWave}`);
-
-      const defBadges = [];
-      if (st.defenses.return3s > 0) {
-        defBadges.push(`3S귀환(${st.returnCooldown > 0 ? `${st.returnCooldown}s` : 'READY'})`);
-      }
-      if (st.defenses.chronoSlow > 0) defBadges.push(`둔화×${st.defenses.chronoSlow}`);
-      if (st.defenses.aegis > 0) defBadges.push(`실드:${st.shield}`);
-      if (st.defenses.thorn > 0) defBadges.push(`가시×${st.defenses.thorn}`);
-      if (st.moveModes.knight > 0) defBadges.push(`L도약×${st.moveModes.knight}`);
-      if (st.moveModes.dashRange > 0) defBadges.push(`활주+${st.moveModes.dashRange}`);
+      const chips = [];
+      if (st.attacks.rook > 0) chips.push(`${wrapSprite(spriteBank.attacks.rook, 13)}×${st.attacks.rook}`);
+      if (st.attacks.bishop > 0) chips.push(`${wrapSprite(spriteBank.attacks.bishop, 13)}×${st.attacks.bishop}`);
+      if (st.attacks.knight > 0) chips.push(`${wrapSprite(spriteBank.attacks.knight, 13)}×${st.attacks.knight}`);
+      if (st.attacks.queen > 0) chips.push(`${wrapSprite(spriteBank.attacks.queen, 13)}×${st.attacks.queen}`);
+      if (st.attacks.retEcho > 0) chips.push(`${wrapSprite(spriteBank.attacks.retEchoStrike, 13)}×${st.attacks.retEcho}`);
+      if (st.attacks.retWave > 0) chips.push(`${wrapSprite(spriteBank.attacks.retRewindWave, 13)}×${st.attacks.retWave}`);
+      if (st.defenses.return3s > 0) chips.push(`<span class="tag-mini">3S:${st.returnCooldown > 0 ? `${st.returnCooldown}s` : 'RDY'}</span>`);
+      if (st.defenses.chronoSlow > 0) chips.push(`<span class="tag-mini">SLOW×${st.defenses.chronoSlow}</span>`);
+      if (st.defenses.aegis > 0) chips.push(`<span class="tag-mini">SHD:${st.shield}</span>`);
+      if (st.defenses.thorn > 0) chips.push(`<span class="tag-mini">THN×${st.defenses.thorn}</span>`);
+      if (st.moveModes.knight > 0) chips.push(`<span class="tag-mini">L×${st.moveModes.knight}</span>`);
+      if (st.moveModes.dashRange > 0) chips.push(`<span class="tag-mini">DASH+${st.moveModes.dashRange}</span>`);
 
       const nextChoiceLv = getNextChoiceLevelAfter(st.level);
 
       return `
-        <div class="sunken-box" style="margin-top:10px;padding:8px;background:#fffef5;font-size:0.74rem;">
-          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px;">
-            <strong>공격(체스·RET):</strong>
-            <span>${esc(atkBadges.join(' · ') || '없음')}</span>
-            <span class="tag-mini" style="margin-left:auto;">다음 분기: Lv.${nextChoiceLv}</span>
+        <div class="sunken-box" style="margin-top:8px;padding:6px 8px;background:#fffef5;font-size:0.72rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
+          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+            ${chips.join('') || '<span class="tag-mini">ROOK×1</span>'}
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px;">
-            <strong>방어·기동·귀환:</strong>
-            <span>${esc(defBadges.join(' · ') || '기본 인접 이동')}</span>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;font-family:var(--font-mono,Consolas,monospace);color:#222;">
-            <span>ATK:${getAtk(st)}(×${st.multAtk})</span>
-            <span>MAXHP:${getMaxHp(st)}(×${st.multHp})</span>
-            <span>ARM:${st.baseArmor}</span>
-            <span>RET×:${st.multRet}</span>
-            <span>처치:${st.kills}</span>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-family:var(--font-mono,Consolas,monospace);color:#111;font-weight:800;">
+            <span>ATK ${getAtk(st)}(×${st.multAtk})</span>
+            <span>ARM ${st.baseArmor}</span>
+            <span>RET ×${st.multRet}</span>
+            <span>KILL ${st.kills}</span>
+            <span class="tag-mini">NEXT LV.${nextChoiceLv}</span>
           </div>
         </div>
       `;
@@ -1236,17 +1281,17 @@
       if (st.status !== 'choosing' || !st.pendingChoices) return '';
       const diceIcon = wrapSprite(spriteBank.abilities.dice, 15);
       return `
-        <div class="sunken-box gp-anim-pop" style="margin-top:10px;padding:10px;background:#ffe600;border:2.5px solid #111;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <div style="font-weight:900;font-size:0.84rem;">
-              ${(icons && icons.star) || ''} Lv.${st.level} 능력 분기점 — 3개 중 1개 선택
+        <div class="sunken-box gp-anim-pop" style="margin-top:8px;padding:9px;background:#ffe600;border:2.5px solid #111;box-shadow:4px 4px 0 #111;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px;">
+            <div style="font-weight:900;font-size:0.84rem;letter-spacing:0.03em;">
+              ${(icons && icons.star) || ''} LV.${st.level}
             </div>
             <button type="button" class="btn95 sm" id="secret-reroll-btn" ${st.diceLeft <= 0 ? 'disabled' : ''} style="display:inline-flex;align-items:center;gap:4px;">
               ${diceIcon}
-              <span>다이스 (${st.diceLeft}/${MAX_DICE})</span>
+              <span>${st.diceLeft}/${MAX_DICE}</span>
             </button>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:7px;">
             ${st.pendingChoices.map((c, idx) => {
               const rawIconSvg =
                 (c.spriteKey && spriteBank.attacks[c.spriteKey]) ||
@@ -1257,15 +1302,15 @@
                 '';
               const iconSvg = wrapSprite(rawIconSvg, 18);
               return `
-                <button type="button" class="btn95 secret-choice-btn" data-cidx="${idx}" style="text-align:left;padding:8px;background:#ffffff;display:flex;flex-direction:column;gap:4px;height:auto;white-space:normal;">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;">
-                    <span style="display:inline-flex;align-items:center;gap:6px;font-weight:900;font-size:0.8rem;">
+                <button type="button" class="btn95 sec-choice-card secret-choice-btn" data-cidx="${idx}" style="text-align:left;padding:7px 8px;background:#ffffff;display:flex;flex-direction:column;gap:4px;height:auto;white-space:normal;transition:transform 0.08s ease, box-shadow 0.08s ease;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;">
+                    <span style="display:inline-flex;align-items:center;gap:5px;font-weight:900;font-size:0.78rem;">
                       ${iconSvg}
                       <span>${esc(c.name)}</span>
                     </span>
                     <span class="tag-mini">${esc(c.badge)}</span>
                   </div>
-                  <div style="font-size:0.72rem;line-height:1.35;color:#222;">${esc(c.desc)}</div>
+                  <div style="font-size:0.7rem;font-weight:800;color:#222;font-family:var(--font-mono,Consolas,monospace);">${esc(c.statLine)}</div>
                 </button>
               `;
             }).join('')}
@@ -1289,29 +1334,27 @@
 
       const clockIcon = wrapSprite(spriteBank.abilities.clockSec, 16);
       const heroSvg = spriteBank.hero[busyTurn ? 'move' : 'idle']
-        ? wrapSprite(spriteBank.hero[busyTurn ? 'move' : 'idle'], 26)
+        ? wrapSprite(spriteBank.hero[busyTurn ? 'move' : 'idle'], 25)
         : '<span style="font-weight:900;">R</span>';
-      const echoSvg = wrapSprite(spriteBank.hero.retEcho, 22);
+      const echoSvg = wrapSprite(spriteBank.hero.retEcho, 21);
 
       let bannerHtml = '';
       if (state.status === 'gameover') {
         bannerHtml = `
-          <div class="sunken-box gp-anim-pop" style="margin-top:10px;padding:10px;background:#ffd1d6;border:2px solid #111;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div>
-              <strong style="font-size:0.86rem;">GAME OVER — ${state.sec}초 생존 / Lv.${state.level}</strong>
-              <div style="font-size:0.75rem;">처치 ${state.kills}기 · 점수 ${computeScore(state)}점 · 다시 시작해 30레벨에 도전하세요.</div>
+          <div class="sunken-box gp-anim-pop" style="margin-top:8px;padding:9px;background:#ffd1d6;border:2px solid #111;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="font-family:var(--font-mono,Consolas,monospace);font-size:0.78rem;font-weight:900;">
+              KO · ${state.sec}s · LV.${state.level} · ${computeScore(state)}PTS
             </div>
-            <button type="button" class="btn95 yellow sm" id="secret-restart-btn">새 게임 시작</button>
+            <button type="button" class="btn95 yellow sm" id="secret-restart-btn">RETRY</button>
           </div>
         `;
       } else if (state.status === 'victory') {
         bannerHtml = `
-          <div class="sunken-box gp-anim-pop" style="margin-top:10px;padding:10px;background:#d8ffdc;border:2px solid #111;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div>
-              <strong style="font-size:0.86rem;">${(icons && icons.trophy) || ''} SEC-RET 클리어 — ${state.sec}초 / Lv.${state.level}</strong>
-              <div style="font-size:0.75rem;">점수 ${computeScore(state)}점 · 계속 이동하여 기록을 늘리거나 새 게임을 시작할 수 있습니다.</div>
+          <div class="sunken-box gp-anim-pop" style="margin-top:8px;padding:9px;background:#d8ffdc;border:2px solid #111;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="font-family:var(--font-mono,Consolas,monospace);font-size:0.78rem;font-weight:900;">
+              ${(icons && icons.trophy) || ''} CLEAR · ${state.sec}s · LV.${state.level} · ${computeScore(state)}PTS
             </div>
-            <button type="button" class="btn95 yellow sm" id="secret-restart-btn">새 게임 시작</button>
+            <button type="button" class="btn95 yellow sm" id="secret-restart-btn">RETRY</button>
           </div>
         `;
       }
@@ -1328,8 +1371,8 @@
           const isPreview = previewCells.has(coordKey);
           const fx = state.fxCells.get(coordKey);
 
-          let bg = isDark ? '#8fa69b' : '#f4f1e4';
-          let borderStyle = '1px solid #3f4a45';
+          let bg = isDark ? '#7c968b' : '#f5f1e3';
+          let borderStyle = '1px solid #35403b';
           let cursor = 'default';
           let dataAttr = '';
           let extraClass = '';
@@ -1337,7 +1380,7 @@
           if (moveMode) {
             cursor = 'pointer';
             extraClass += ' sec-move-tile';
-            bg = moveMode === 'knight' ? '#ffeaa7' : moveMode === 'dash' ? '#c7ecee' : '#d8ffdc';
+            bg = moveMode === 'knight' ? '#ffeaa7' : moveMode === 'dash' ? '#bceef2' : '#d2ffd8';
             borderStyle = '2px solid #008000';
             dataAttr = `data-mx="${x}" data-my="${y}"`;
           }
@@ -1358,28 +1401,28 @@
             inner += `<div style="position:absolute;inset:2px;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0.75;">${echoSvg}</div>`;
           }
           if (enemy) {
-            const eSvg = wrapSprite(spriteBank.enemies[enemy.type] || spriteBank.enemies.pawn, 22);
+            const eSvg = wrapSprite(spriteBank.enemies[enemy.type] || spriteBank.enemies.pawn, 21);
             const eHpPct = Math.max(8, Math.min(100, Math.round((enemy.hp / Math.max(1, enemy.maxHp)) * 100)));
             inner += `
               <div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;line-height:1;width:100%;">
                 ${eSvg}
-                <div style="width:82%;height:4px;background:#222;border:1px solid #000;margin-top:1px;">
+                <div style="width:82%;height:4px;background:#111;border:1px solid #000;margin-top:1px;">
                   <div style="width:${eHpPct}%;height:100%;background:${isPreview ? '#ffe600' : '#ff4757'};"></div>
                 </div>
-                <span style="font-size:0.58rem;font-weight:900;background:#111;color:#fff;padding:0 2px;margin-top:1px;">${enemy.hp}</span>
+                <span style="font-size:0.56rem;font-weight:900;background:#111;color:#fff;padding:0 2px;margin-top:1px;font-family:Consolas,monospace;">${enemy.hp}</span>
               </div>
             `;
           }
           if (isHero) {
             inner += `
-              <div style="position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;line-height:1;">
+              <div class="${busyTurn ? '' : 'sec-hero-idle'}" style="position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;line-height:1;">
                 ${heroSvg}
-                <span style="font-size:0.6rem;font-weight:900;background:#000080;color:#ffe600;padding:0 3px;">RET</span>
+                <span style="font-size:0.56rem;font-weight:900;background:#000080;color:#ffe600;padding:0 3px;font-family:Consolas,monospace;">RET</span>
               </div>
             `;
           } else if (moveMode && !enemy) {
             const dotColor = moveMode === 'knight' ? '#e67e22' : moveMode === 'dash' ? '#0984e3' : '#008000';
-            inner += `<span style="width:8px;height:8px;border-radius:50%;background:${dotColor};opacity:0.8;pointer-events:none;"></span>`;
+            inner += `<span style="width:8px;height:8px;border:1.5px solid #111;background:${dotColor};pointer-events:none;"></span>`;
           }
 
           if (isPreview && !fx) {
@@ -1388,8 +1431,8 @@
 
           if (fx) {
             inner += `
-              <div style="position:absolute;inset:0;z-index:4;background:${fx.color};opacity:0.35;pointer-events:none;"></div>
-              ${fx.text ? `<span class="sec-dmg-pop" style="position:absolute;top:1px;right:2px;z-index:5;font-size:0.62rem;font-weight:900;color:#111;background:#fff;padding:0 2px;border:1px solid #111;pointer-events:none;">${esc(fx.text)}</span>` : ''}
+              <div class="sec-beam-fx" style="position:absolute;inset:0;z-index:4;background:${fx.color};pointer-events:none;"></div>
+              ${fx.text ? `<span class="sec-dmg-pop" style="position:absolute;top:1px;right:2px;z-index:5;font-size:0.6rem;font-weight:900;color:#111;background:#ffe600;padding:0 2px;border:1px solid #111;font-family:Consolas,monospace;pointer-events:none;">${esc(fx.text)}</span>` : ''}
             `;
           }
 
@@ -1406,63 +1449,60 @@
       }
 
       stage.innerHTML = `
-        <div class="box-head" style="margin-bottom:8px;">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span style="display:inline-flex;align-items:center;gap:4px;font-weight:900;">
-              ${clockIcon}
-              <span>SEC-RET (${state.sec}초 경과)</span>
-            </span>
-            <span class="tag-mini">LV.${state.level}/${MAX_LEVEL}</span>
-            <span class="tag-mini">DICE ${state.diceLeft}/${MAX_DICE}</span>
-            <span class="tag-mini">PTS ${computeScore(state)}</span>
+        <div class="sec-retro-stage">
+          <div class="sec-retro-crt-layer"></div>
+
+          <div class="box-head" style="margin-bottom:7px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-family:var(--font-mono,Consolas,monospace);">
+              <span style="display:inline-flex;align-items:center;gap:4px;font-weight:900;">
+                ${clockIcon}
+                <span>${String(state.sec).padStart(2, '0')}S</span>
+              </span>
+              <span class="tag-mini">LV.${state.level}/${MAX_LEVEL}</span>
+              <span class="tag-mini">DICE ${state.diceLeft}/${MAX_DICE}</span>
+              <span class="tag-mini">${computeScore(state)}PTS</span>
+            </div>
+            <button type="button" class="btn95 sm" id="secret-reset-top">RESET</button>
           </div>
-          <button type="button" class="btn95 sm" id="secret-reset-top">초기화</button>
+
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:7px;font-size:0.72rem;font-weight:800;font-family:var(--font-mono,Consolas,monospace);">
+            <div class="sunken-box" style="padding:5px 7px;background:#fff;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+                <span>HP ${state.hp}/${getMaxHp(state)}</span>
+                <span>SHD ${state.shield}</span>
+              </div>
+              <div style="height:8px;background:#dcdcdc;border:1px solid #111;">
+                <div style="height:100%;width:${hpPct}%;background:#ff4757;transition:width 0.16s ease;"></div>
+              </div>
+            </div>
+            <div class="sunken-box" style="padding:5px 7px;background:#fff;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+                <span>LV.${state.level}</span>
+                <span>${state.level >= MAX_LEVEL ? 'MAX' : `${state.xp}/${needXp}`}</span>
+              </div>
+              <div style="height:8px;background:#dcdcdc;border:1px solid #111;">
+                <div style="height:100%;width:${xpPct}%;background:#05d9e8;transition:width 0.16s ease;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,165px);gap:8px;align-items:start;">
+            <div class="${state.shakeBoard ? 'sec-board-shake' : ''}" style="display:grid;grid-template-columns:repeat(${BOARD_SIZE},minmax(0,1fr));border:3px solid #111;background:#111;max-width:390px;width:100%;box-shadow:4px 4px 0 rgba(0,0,0,0.35);">
+              ${cellsHtml.join('')}
+            </div>
+
+            <div class="sunken-box" style="padding:7px;background:#10141c;color:#39ff14;font-family:var(--font-mono,Consolas,monospace);font-size:0.68rem;">
+              <div style="display:flex;flex-direction:column;gap:4px;max-height:245px;overflow-y:auto;">
+                ${state.logs.map(l => `<div style="border-bottom:1px dashed rgba(57,255,20,0.2);padding-bottom:2px;">&gt; ${esc(l)}</div>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          ${renderChoiceOverlay(state)}
+          ${bannerHtml}
+          ${renderAbilitySummaryBar(state)}
+          ${renderLeaderboardPanel(state)}
         </div>
-
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;font-size:0.74rem;font-weight:800;">
-          <div class="sunken-box" style="padding:5px 7px;background:#fff;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-              <span>HP ${state.hp}/${getMaxHp(state)}</span>
-              <span>SHD ${state.shield}</span>
-            </div>
-            <div style="height:8px;background:#e0e0e0;border:1px solid #111;">
-              <div style="height:100%;width:${hpPct}%;background:#ff4757;transition:width 0.18s ease;"></div>
-            </div>
-          </div>
-          <div class="sunken-box" style="padding:5px 7px;background:#fff;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-              <span>LV.${state.level} EXP</span>
-              <span>${state.level >= MAX_LEVEL ? 'MAX' : `${state.xp}/${needXp}`}</span>
-            </div>
-            <div style="height:8px;background:#e0e0e0;border:1px solid #111;">
-              <div style="height:100%;width:${xpPct}%;background:#05d9e8;transition:width 0.18s ease;"></div>
-            </div>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,215px);gap:10px;align-items:start;">
-          <div class="${state.shakeBoard ? 'sec-board-shake' : ''}" style="display:grid;grid-template-columns:repeat(${BOARD_SIZE},minmax(0,1fr));border:3px solid #111;background:#111;max-width:390px;width:100%;">
-            ${cellsHtml.join('')}
-          </div>
-
-          <div class="sunken-box" style="padding:8px;background:#fff;font-size:0.73rem;">
-            <div style="font-weight:900;margin-bottom:5px;border-bottom:1px solid #808080;padding-bottom:3px;">전투 · 조작 가이드</div>
-            <div style="margin-bottom:6px;line-height:1.42;">
-              • 이동 가능 칸 위에 마우스를 올리면 <strong>공격 사거리</strong>가 표시됩니다.<br>
-              • 이동 칸을 클릭하면 <strong>+1초</strong>가 흐르며 기물·RET 공격이 발동합니다.<br>
-              • 적 기물이 <strong>RET</strong>와 1칸 이내에 닿으면 반격 피해를 줍니다.
-            </div>
-            <div style="font-weight:900;margin-bottom:4px;border-bottom:1px solid #808080;padding-bottom:3px;">초시계 로그</div>
-            <div style="display:flex;flex-direction:column;gap:3px;font-family:var(--font-mono,Consolas,monospace);font-size:0.69rem;max-height:155px;overflow-y:auto;">
-              ${state.logs.map(l => `<div>${esc(l)}</div>`).join('')}
-            </div>
-          </div>
-        </div>
-
-        ${renderChoiceOverlay(state)}
-        ${bannerHtml}
-        ${renderAbilitySummaryBar(state)}
-        ${renderLeaderboardPanel(state)}
       `;
 
       stage.querySelectorAll('[data-mx][data-my]').forEach(btn => {
@@ -1512,7 +1552,7 @@
       const refreshLbBtn = stage.querySelector('#secret-refresh-lb-btn');
       if (refreshLbBtn) {
         refreshLbBtn.addEventListener('click', () => {
-          lbStatusMsg = '리더보드 갱신 중...';
+          lbStatusMsg = 'SYNC...';
           paint();
           refreshLeaderboard(true).then(() => {
             if (!destroyed) {
@@ -1549,11 +1589,11 @@
       winEl.innerHTML = `
         <div class="win-titlebar draggable">
           <div class="win-title-left">
-            <span style="display:inline-flex;align-items:center;gap:6px;">SEC-RET.exe — RETURN DEFENSE</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;">SEC-RET.exe</span>
           </div>
           <div class="win-ctrl-btns">
-            <button type="button" class="win-ctrl-btn" data-action="minimize" data-target="${SECRET_WIN_ID}" title="최소화">_</button>
-            <button type="button" class="win-ctrl-btn" data-action="close" data-target="${SECRET_WIN_ID}" title="닫기">X</button>
+            <button type="button" class="win-ctrl-btn" data-action="minimize" data-target="${SECRET_WIN_ID}" title="_">_</button>
+            <button type="button" class="win-ctrl-btn" data-action="close" data-target="${SECRET_WIN_ID}" title="X">X</button>
           </div>
         </div>
         <div class="win-body" style="padding:10px;max-height:78vh;overflow-y:auto;">
@@ -1638,7 +1678,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.id = SECRET_DESKTOP_BTN_ID;
-      btn.title = 'SEC-RET.exe 실행';
+      btn.title = 'SEC-RET.exe';
       btn.innerHTML = `${SECRET_EXE_ICON_SVG}<span>SEC-RET.exe</span>`;
       btn.addEventListener('click', e => {
         e.preventDefault();
