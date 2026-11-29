@@ -1,19 +1,17 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Boot Lifecycle Controller (Stage Flow)
-// Flow: Preloader -> TV Off -> Wait -> [Click/Key]
-//       -> 3D CRT Animation -> [First Run & No Setup] Initial Setup
-//       -> BIOS -> Splash -> Logon
+// Flow: Tape Gate -> Preloader -> 3D CRT Animation -> BIOS -> Splash -> Logon
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootController = 'v2026.11.26-boot-controller-responsive-mobile-guard';
+  window.__MOD_VERSIONS.bootController = 'v2026.11.30-music-until-bios-end';
 
   const SETUP_STORAGE_KEY = 'myarchive95_setup_v1';
   const RESPONSIVE_STYLE_ID = 'myarchive95-responsive-guard-style';
 
   window.__ARCHIVE_LOGGED_IN = false;
-  window.__ARCHIVE_GATE_DISMISSED = false;
+  window.__ARCHIVE_GATE_DISMISSED = true;
   let __waitBootStarted = false;
   let __firstScreenMounted = false;
   let __stageMusicStopped = false;
@@ -177,11 +175,14 @@
     }
   }
 
-  function stopAllBootMusicForStage() {
+  // BIOS 화면이 끝난 뒤(스플래시/로그인 진입 시) 순방향 부팅 음악 정지
+  function stopBootMusicAfterBiosEnd() {
     if (__stageMusicStopped) return;
     __stageMusicStopped = true;
     try {
-      if (typeof window.__stopWaitMusicForBios === 'function') {
+      if (typeof window.__stopBootForwardMusic === 'function') {
+        window.__stopBootForwardMusic();
+      } else if (typeof window.__stopWaitMusicForBios === 'function') {
         window.__stopWaitMusicForBios();
       }
     } catch {}
@@ -200,14 +201,24 @@
     return true;
   }
 
-  function observeBiosAndSetupAppearance() {
+  // BIOS 화면 진입 시에는 음악을 유지하고, BIOS가 끝나 스플래시/로그인이 나타나면 음악을 정지
+  function observeBiosEndAppearance() {
+    let wasBiosVisible = false;
+
     const checkStages = () => {
       syncViewportLayoutMetrics();
       const biosStage = document.getElementById('boot-stage-bios');
-      const setupStage = document.getElementById('bios-text-setup-overlay');
-      if ((biosStage && isElementVisible(biosStage)) || (setupStage && isElementVisible(setupStage))) {
-        stopAllBootMusicForStage();
+      const splashStage = document.getElementById('boot-stage-splash');
+      const loginStage = document.getElementById('boot-stage-login');
+
+      const biosVisible = Boolean(biosStage && isElementVisible(biosStage));
+      const splashVisible = Boolean(splashStage && isElementVisible(splashStage));
+      const loginVisible = Boolean(loginStage && isElementVisible(loginStage));
+
+      if ((wasBiosVisible && !biosVisible) || splashVisible || loginVisible) {
+        stopBootMusicAfterBiosEnd();
       }
+      wasBiosVisible = biosVisible;
     };
 
     checkStages();
@@ -254,7 +265,6 @@
   function proceedToBiosAfterSetup() {
     if (__postAnimSetupResumed) return;
     __postAnimSetupResumed = true;
-    stopAllBootMusicForStage();
 
     const overlay = document.getElementById('os-boot-overlay');
     if (overlay) {
@@ -276,9 +286,6 @@
     if (typeof MutationObserver === 'function') {
       const observer = new MutationObserver(() => {
         const curEl = findSetupEl();
-        if (curEl && isElementVisible(curEl)) {
-          stopAllBootMusicForStage();
-        }
         if (__postAnimSetupResumed) {
           observer.disconnect();
           return;
@@ -298,7 +305,7 @@
     }
   }
 
-  // 3D 애니메이션 완료 후 ~ BIOS 화면 진입 직전에 호출되는 훅
+  // 3D 애니메이션 완료 후 ~ BIOS 화면 진입 직전에 호출되는 훅 (음악은 BIOS 종료 시까지 유지)
   function runBeforeBiosAfterAnimation(continueToBiosFn) {
     __continueToBiosFn = continueToBiosFn;
 
@@ -307,7 +314,6 @@
     }
 
     __postAnimSetupShown = true;
-    stopAllBootMusicForStage();
 
     const overlay = document.getElementById('os-boot-overlay');
     if (overlay) {
@@ -323,7 +329,6 @@
         return proceedToBiosAfterSetup();
       }
     }
-    stopAllBootMusicForStage();
     watchSetupModalClose();
   }
 
@@ -350,12 +355,7 @@
   function mountWaitScreenAfterPreload() {
     if (__firstScreenMounted || window.__ARCHIVE_LOGGED_IN || __waitBootStarted) return;
     __firstScreenMounted = true;
-
-    if (typeof window.mountPreClickStartScreen === 'function') {
-      window.mountPreClickStartScreen(enterBootAfterStartClick);
-    } else {
-      enterBootAfterStartClick();
-    }
+    enterBootAfterStartClick();
   }
 
   window.__onBrutalPreloadReady = mountWaitScreenAfterPreload;
@@ -364,11 +364,6 @@
     const wrapped = function () {
       if (!window.__ARCHIVE_LOGGED_IN) {
         setPreLoginLock(true);
-      }
-      if (!window.__ARCHIVE_GATE_DISMISSED && typeof window.mountPreClickStartScreen === 'function') {
-        __firstScreenMounted = true;
-        window.mountPreClickStartScreen(enterBootAfterStartClick);
-        return;
       }
       const overlay = document.getElementById('os-boot-overlay');
       if (overlay) overlay.style.display = 'flex';
@@ -392,7 +387,7 @@
     if (typeof window.skipBiosPostToSplash === 'function' && !window.skipBiosPostToSplash.__biosAudioHooked) {
       const origSkip = window.skipBiosPostToSplash;
       const wrappedSkip = function () {
-        stopAllBootMusicForStage();
+        stopBootMusicAfterBiosEnd();
         return origSkip.apply(this, arguments);
       };
       wrappedSkip.__biosAudioHooked = true;
@@ -403,7 +398,7 @@
       const origFinish = window.finishDesktopLogin;
       const wrappedFinish = function () {
         window.__ARCHIVE_LOGGED_IN = true;
-        stopAllBootMusicForStage();
+        stopBootMusicAfterBiosEnd();
         dismissPreClickStartScreen();
         const res = origFinish.apply(this, arguments);
         setPreLoginLock(false);
@@ -421,11 +416,11 @@
     const handleBiosAdvance = (e) => {
       const biosStage = document.getElementById('boot-stage-bios');
       if (!biosStage || biosStage.style.display === 'none') return;
-      stopAllBootMusicForStage();
       if (e.type === 'keydown') {
         const key = (e.key || '').toUpperCase();
         if (key === 'DELETE' || key === 'DEL') return;
       }
+      stopBootMusicAfterBiosEnd();
       if (typeof window.skipBiosPostToSplash === 'function') {
         window.skipBiosPostToSplash();
       }
@@ -536,7 +531,7 @@
     hookBootLifecycle();
     bindShellActions();
     bindBiosAdvanceFallback();
-    observeBiosAndSetupAppearance();
+    observeBiosEndAppearance();
 
     const preloaderActive = Boolean(document.getElementById('brutal-js-preloader')) && !window.__BRUTAL_PRELOAD_DONE;
     if (!preloaderActive) {
@@ -548,6 +543,6 @@
     syncViewportLayoutMetrics();
     hookBootLifecycle();
     bindShellActions();
-    observeBiosAndSetupAppearance();
+    observeBiosEndAppearance();
   }, { once: true });
 })();
