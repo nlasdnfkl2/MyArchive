@@ -198,30 +198,56 @@ function triggerCrtPowerOnFlash(targetEl) {
 }
 
 function applyRetroBiosViewportStyle(biosEl) {
-  if (!biosEl) return;
+  if (!(biosEl instanceof Node)) return;
+
   Object.assign(biosEl.style, {
-    position: 'relative', overflow: 'hidden', background: '#050608', imageRendering: 'pixelated',
+    position: 'relative',
+    overflow: 'hidden',
+    background: '#050608',
+    imageRendering: 'pixelated',
     fontFamily: "'DungGeunMo','Galmuri11','Fixedsys','Courier New',monospace",
-    webkitFontSmoothing: 'none', mozOsxFontSmoothing: 'grayscale', fontSmooth: 'never'
+    webkitFontSmoothing: 'none',
+    mozOsxFontSmoothing: 'grayscale',
+    fontSmooth: 'never'
   });
 
   let inner = biosEl.querySelector('.retro-bios-vga-inner');
-  if (!inner) {
+  if (!(inner instanceof HTMLElement)) {
     inner = document.createElement('div');
     inner.className = 'retro-bios-vga-inner';
-    while (biosEl.firstChild) inner.appendChild(inner.firstChild);
-    biosEl.appendChild(inner);
+
+    const existingChildren = Array.from(biosEl.childNodes);
+    for (const child of existingChildren) {
+      if (child instanceof Node && child !== inner) {
+        inner.appendChild(child);
+      }
+    }
+
+    if (inner instanceof Node) {
+      biosEl.appendChild(inner);
+    }
   }
 
   const vgaWidth = 640, vgaHeight = 480;
   Object.assign(inner.style, {
-    width: `${vgaWidth}px`, height: `${vgaHeight}px`, position: 'absolute', top: '50%', left: '50%',
-    boxSizing: 'border-box', padding: '18px 22px', fontSize: '15px', lineHeight: '1.38', letterSpacing: '0.02em',
+    width: `${vgaWidth}px`,
+    height: `${vgaHeight}px`,
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    boxSizing: 'border-box',
+    padding: '18px 22px',
+    fontSize: '15px',
+    lineHeight: '1.38',
+    letterSpacing: '0.02em',
     textShadow: '1px 0 0 rgba(255,255,255,0.14),0 0 5px rgba(180,220,255,0.22)'
   });
 
   const updateScale = () => {
-    const scale = Math.min((window.innerWidth || vgaWidth) / vgaWidth, (window.innerHeight || vgaHeight) / vgaHeight);
+    const scale = Math.min(
+      (window.innerWidth || vgaWidth) / vgaWidth,
+      (window.innerHeight || vgaHeight) / vgaHeight
+    );
     inner.style.transform = `translate(-50%,-50%) scale(${scale.toFixed(4)})`;
   };
   updateScale();
@@ -234,11 +260,13 @@ function applyRetroBiosViewportStyle(biosEl) {
   if (!biosEl.querySelector('.retro-bios-crt-mask')) {
     const mask = document.createElement('div');
     mask.className = 'retro-bios-crt-mask';
-    mask.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:20;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0.34) 0px,rgba(0,0,0,0.34) 2px,rgba(255,255,255,0.02) 2px,rgba(255,255,255,0.02) 4px),radial-gradient(circle at center,rgba(0,0,0,0) 58%,rgba(0,0,0,0.68) 100%);';
-    biosEl.appendChild(mask);
+    mask.style.cssText =
+      'position:absolute;inset:0;pointer-events:none;z-index:20;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0.34) 0px,rgba(0,0,0,0.34) 2px,rgba(255,255,255,0.02) 2px,rgba(255,255,255,0.02) 4px),radial-gradient(circle at center,rgba(0,0,0,0) 58%,rgba(0,0,0,0.68) 100%);';
+    if (mask instanceof Node) {
+      biosEl.appendChild(mask);
+    }
   }
 }
-
 let __threeScriptPromise = null;
 
 function loadThreeJsLibrary() {
