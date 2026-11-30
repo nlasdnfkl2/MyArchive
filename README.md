@@ -41,7 +41,7 @@ MyArchive/
 │   ├── brutal-preloader.js   # 첫인상 프리로더
 │   ├── community-app.js      # 감상 광장
 │   ├── config.js             # 보이지 않는 실타래
-│   ├── gamepack.js           # 오락실 열쇠
+│   ├── gamepack-shell.js     # 오락실 열쇠
 │   ├── jukebox.js            # 480p 주크박스
 │   ├── print95.js            # 종이 위 기록
 │   ├── recycle-bin.js        # 남은 온기의 휴지통
