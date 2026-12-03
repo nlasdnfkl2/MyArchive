@@ -52,5 +52,6 @@ MyArchive/
 │   └── window-mgr.js         # 창의 질서
 ├── LICENSE                   # 약속의 글
 ├── README.md                 # 안내서
+├── manifest.json             # 선언문
 ├── index.html                # 첫 페이지
 └── test.txt                  # 실험적 요소
