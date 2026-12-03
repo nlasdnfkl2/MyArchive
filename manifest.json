@@ -1,0 +1,10 @@
+{
+  "name": "MY-ARCHIVE 95 OS",
+  "short_name": "ARCHIVE95",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#008080",
+  "theme_color": "#000080",
+  "description": "Windows 95 + Neo-Brutalism 개인 문화 감상 자료실 OS"
+}
