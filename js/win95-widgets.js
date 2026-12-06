@@ -1,14 +1,16 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Floating Win95 Widgets Controller
-// Standalone YouTube Playback + Playback Sync + Mobile/Low-Res Guard
+// Standalone YouTube Playback + Playback Sync + Busan Lib Teacher Interview Widget + Mobile/Low-Res Guard
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.win95Widgets = 'v2026.11.26-standalone-yt-sync-responsive';
+  window.__MOD_VERSIONS.win95Widgets = 'v2026.12.06-busan-interview-widget-browser';
 
   const WIDGET_STATE_KEY = 'myarchive95_widgets_state_v1';
   const WIDGET_RESPONSIVE_STYLE_ID = 'win95-widget-responsive-guard-style';
+  const BUSAN_INTERVIEW_URL = 'https://nlasdnfkl2.github.io/Imyong_Myeonjeob_LibTeacher_plus/';
+  const BUSAN_INTERVIEW_TITLE = '부산 사서교사 2차 면접 대비';
   const FALLBACK_ALBUM_ART =
     'data:image/svg+xml;utf8,' +
     encodeURIComponent(
@@ -900,6 +902,32 @@
           margin-top: 6px;
           line-height: 1.35;
           word-break: break-word;
+        }
+        .w95-interview-box {
+          background: #fffdf2;
+          border: 2px solid #111111;
+          padding: 8px;
+          margin-bottom: 8px;
+        }
+        .w95-interview-badge {
+          display: inline-block;
+          background: #000080;
+          color: #ffd83b;
+          font-family: 'Consolas', monospace;
+          font-size: 0.68rem;
+          font-weight: 900;
+          padding: 1px 6px;
+          margin-bottom: 4px;
+        }
+        .w95-interview-url {
+          font-family: 'Consolas', monospace;
+          font-size: 0.68rem;
+          color: #333333;
+          background: #efefef;
+          border: 1px solid #999999;
+          padding: 4px 6px;
+          word-break: break-all;
+          margin-top: 6px;
         }
       `;
       document.head.appendChild(style);
@@ -2293,6 +2321,63 @@
     renderCalendarUI();
   }
 
+  // ------------------------------------------------------------
+  // 6. 사서교사 임용(부산) 2차 면접 대비 위젯 + 내장 브라우저 연결
+  // ------------------------------------------------------------
+  function launchBusanInterviewInBrowser() {
+    beep('open');
+    if (typeof window.openBusanInterviewInBrowser === 'function') {
+      window.openBusanInterviewInBrowser();
+      return;
+    }
+    if (typeof window.openVirtualBrowser === 'function') {
+      window.openVirtualBrowser(BUSAN_INTERVIEW_URL);
+      return;
+    }
+    if (typeof window.openWindow === 'function') {
+      window.openWindow('win-browser');
+    }
+  }
+
+  function openBusanInterviewWidget() {
+    const interviewIcon = `
+      <svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="2" width="12" height="12" fill="#48dbfb" stroke="#111111" stroke-width="1.5"/>
+        <rect x="4" y="5" width="8" height="2" fill="#000080"/>
+        <rect x="4" y="9" width="5" height="2" fill="#111111"/>
+      </svg>`;
+
+    const el = createWidgetShell({
+      id: 'widget-busan-interview',
+      title: BUSAN_INTERVIEW_TITLE,
+      iconSvg: interviewIcon,
+      width: 288,
+      defaultLeft: 420,
+      defaultTop: 350,
+      bodyHtml: `
+        <div class="w95-interview-box">
+          <div class="w95-interview-badge">BUSAN · LIB TEACHER 2ND</div>
+          <div style="font-size:0.86rem;font-weight:900;margin-bottom:4px;">사서교사 임용(부산) 2차 면접 대비</div>
+          <div style="font-size:0.74rem;font-weight:700;color:#333;line-height:1.4;">
+            내장 브라우저(EXPLORER95) 창에서 면접 대비 학습 자료를 바로 열 수 있습니다.
+          </div>
+          <div class="w95-interview-url">${safeEsc(BUSAN_INTERVIEW_URL)}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:6px;">
+          <button type="button" class="w95-mini-btn active" id="w95-open-interview-browser">내장 브라우저에서 열기</button>
+          <a class="w95-mini-btn" href="${safeEsc(BUSAN_INTERVIEW_URL)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;">새 탭</a>
+        </div>
+      `
+    });
+
+    if (!el.dataset.interviewBound) {
+      el.dataset.interviewBound = 'true';
+      el.querySelector('#w95-open-interview-browser')?.addEventListener('click', () => {
+        launchBusanInterviewInBrowser();
+      });
+    }
+  }
+
   function handleWidgetViewportResize() {
     syncWidgetViewportVars();
     widgetStore.widgets.forEach((el, id) => {
@@ -2328,6 +2413,7 @@
     if (saved['widget-clock']?.open) openClockWidget();
     if (saved['widget-calendar']?.open) openCalendarWidget();
     if (saved['widget-mood-music']?.open) openMoodMusicWidget();
+    if (saved['widget-busan-interview']?.open) openBusanInterviewWidget();
   });
 
   window.Win95Widgets = {
@@ -2336,6 +2422,8 @@
     openClock: openClockWidget,
     openCalendar: openCalendarWidget,
     openMoodMusic: openMoodMusicWidget,
+    openBusanInterview: openBusanInterviewWidget,
+    openInterviewInBrowser: launchBusanInterviewInBrowser,
     openGrayNoise: openGrayNoiseEasterEgg,
     recommendMoodMusic: recommendMusicLocally,
     loadTrackToCd: loadAndPlayTrackInCd,
