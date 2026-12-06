@@ -1,14 +1,17 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Virtual Retro Browser (EXPLORER95.EXE) & OS Shell
-// (1995 Dot-Pixel UI, YouTube/Web Reader & Direct Archive Clipper)
+// (1995 Dot-Pixel UI, YouTube/Web Reader, Busan Lib Teacher Interview & Direct Archive Clipper)
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.browserApp = 'v2026.11.25-05';
+window.__MOD_VERSIONS.browserApp = 'v2026.12.06-busan-interview-browser';
 
 const BROWSER_BM_CACHE_KEY = 'myarchive95_bookmarks_v1';
 const OS_PREFS_STORAGE_KEY = 'myarchive95_os_prefs_v2';
 const INITIAL_SETUP_STORAGE_KEY = 'myarchive95_setup_v1';
+
+const BUSAN_INTERVIEW_URL = 'https://nlasdnfkl2.github.io/Imyong_Myeonjeob_LibTeacher_plus/';
+const BUSAN_INTERVIEW_LABEL = '사서교사 임용(부산) 2차 면접 대비';
 
 const DISPLAY_WALLPAPERS = [
   { id: 'solid-teal', label: '단색 — 클래식 틸', swatch: '#008080', mode: 'solid' },
@@ -84,6 +87,64 @@ const BROWSER_PIXEL_ICONS = {
     </svg>`
 };
 
+function isBusanInterviewUrl(url) {
+  const s = String(url || '').trim().toLowerCase();
+  return s === BUSAN_INTERVIEW_URL.toLowerCase() || s.includes('nlasdnfkl2.github.io/imyong_myeonjeob_libteacher_plus');
+}
+
+function renderBusanInterviewEmbeddedView(viewport, statusEl) {
+  browserState.currentPage = {
+    url: BUSAN_INTERVIEW_URL,
+    title: BUSAN_INTERVIEW_LABEL,
+    creator: '부산 사서교사 임용 2차 대비',
+    category: '기타',
+    coverUrl: '',
+    isYouTube: false,
+    videoId: ''
+  };
+
+  if (statusEl) statusEl.textContent = `완료 — ${BUSAN_INTERVIEW_LABEL}`;
+
+  viewport.innerHTML = `
+    <div style="border-bottom:2px solid #111; padding-bottom:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:2px;">
+          <span class="tag-mini" style="background:#000080; color:#ffd83b;">2차 면접 대비</span>
+          <strong style="font-size:0.98rem;">${esc(BUSAN_INTERVIEW_LABEL)}</strong>
+        </div>
+        <div style="font-size:0.74rem; color:#444; font-family:var(--font-mono);">${esc(BUSAN_INTERVIEW_URL)}</div>
+      </div>
+      <div style="display:flex; gap:5px; flex-wrap:wrap;">
+        <button type="button" class="btn95 sm" id="br-interview-widget-btn">면접 위젯 열기</button>
+        <a class="btn95 yellow sm" href="${esc(BUSAN_INTERVIEW_URL)}" target="_blank" rel="noopener noreferrer">새 탭에서 열기</a>
+      </div>
+    </div>
+
+    <div style="background:#fff6bf; border:1.5px solid #111; padding:5px 8px; font-size:0.73rem; font-weight:800; margin-bottom:8px;">
+      내장 브라우저 프레임에 면접 대비 페이지를 표시합니다. 외부 사이트 보안 정책으로 프레임 로드가 제한될 경우 [새 탭에서 열기]를 이용해 주십시오.
+    </div>
+
+    <iframe
+      src="${esc(BUSAN_INTERVIEW_URL)}"
+      title="${esc(BUSAN_INTERVIEW_LABEL)}"
+      style="width:100%; height:310px; border:2px solid #111; background:#ffffff;"
+      loading="eager"
+      referrerpolicy="strict-origin-when-cross-origin">
+    </iframe>
+  `;
+
+  viewport.querySelector('#br-interview-widget-btn')?.addEventListener('click', () => {
+    playRetroTone('open');
+    if (window.Win95Widgets && typeof window.Win95Widgets.openBusanInterview === 'function') {
+      window.Win95Widgets.openBusanInterview();
+    }
+  });
+}
+
+function openBusanInterviewInBrowser() {
+  openVirtualBrowser(BUSAN_INTERVIEW_URL);
+}
+
 function isYoutubeAssetUrl(url) {
   return /(youtube\.com|youtu\.be|ytimg\.com|ggpht\.com)/i.test(String(url || ''));
 }
@@ -156,7 +217,6 @@ function loadOsPrefs() {
   const tBase = Number(basePrefs.updatedAt || 0);
   const mergedTime = Math.max(tDirect, tBase, 0);
 
-  // 최신 타임스탬프가 있는 저장소를 우선하되 누락 필드는 다른 저장소/초기설정에서 보완
   const primary = tDirect >= tBase ? directPrefs : basePrefs;
   const secondary = tDirect >= tBase ? basePrefs : directPrefs;
   const src = { ...initSetup, ...secondary, ...primary };
@@ -932,6 +992,11 @@ async function navigateVirtualBrowser(rawTarget, pushHistory = true) {
   const fullUrl = /^https?:\/\//i.test(target) ? target : `https://${target}`;
   if (addrInp) addrInp.value = fullUrl;
 
+  if (isBusanInterviewUrl(fullUrl)) {
+    renderBusanInterviewEmbeddedView(viewport, statusEl);
+    return;
+  }
+
   const directVid = extractYouTubeVideoId(fullUrl);
   if (directVid) {
     if (statusEl) statusEl.textContent = 'YouTube 스트림 연결 중...';
@@ -1092,8 +1157,9 @@ function renderBrowserPortalHome(viewport) {
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
       <div class="sunken-box" style="background:var(--win-gray);">
-        <div class="box-head"><span>[CH] 원클릭 추천 탐색 채널</span><span class="tag-mini">QUICK</span></div>
+        <div class="box-head"><span>[CH] 원클릭 탐색 채널</span><span class="tag-mini">QUICK</span></div>
         <div style="display:flex; flex-direction:column; gap:5px;">
+          <button type="button" class="btn95 yellow sm" data-portal-go="${esc(BUSAN_INTERVIEW_URL)}" style="text-align:left;">[2차] ${esc(BUSAN_INTERVIEW_LABEL)}</button>
           <button type="button" class="btn95 sm" data-portal-go="yt:새벽 감성 인디 음악 플레이리스트" style="text-align:left;">[AUD] 새벽 감성 인디 플레이리스트</button>
           <button type="button" class="btn95 sm" data-portal-go="yt:90년대 명곡 시티팝 모음" style="text-align:left;">[90s] 90년대 레트로·시티팝 명곡</button>
           <button type="button" class="btn95 sm" data-portal-go="yt:올해의 추천 영화 예고편" style="text-align:left;">[MOV] 추천 영화 트레일러 탐색</button>
@@ -1311,6 +1377,7 @@ function renderBrowserBookmarks() {
 
 window.openVirtualBrowser = openVirtualBrowser;
 window.openVirtualBrowserWithQuery = openVirtualBrowserWithQuery;
+window.openBusanInterviewInBrowser = openBusanInterviewInBrowser;
 window.openDisplayPropsWindow = openDisplayPropsWindow;
 window.loadOsPrefs = loadOsPrefs;
 window.saveOsPrefs = saveOsPrefs;
