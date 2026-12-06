@@ -5,7 +5,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.secRet = 'v2026.11.30-sec-ret-v5-visual-retro-fx';
+  window.__MOD_VERSIONS.secRet = 'v2026.12.06-sec-ret-v6-clean-observer-fx';
 
   window.GamePackModules = window.GamePackModules || {};
 
@@ -170,10 +170,6 @@
         70% { transform: translateY(-10px) scale(1.08); opacity: 1; }
         100% { transform: translateY(-16px) scale(1); opacity: 0; }
       }
-      @keyframes secTargetPulse {
-        0%, 100% { box-shadow: inset 0 0 0 2px #008000, 0 0 0 0 rgba(57, 255, 20, 0.55); }
-        50% { box-shadow: inset 0 0 0 2px #ffe600, 0 0 8px 1px rgba(255, 230, 0, 0.65); }
-      }
       @keyframes secBeamFlash {
         0% { opacity: 0.78; transform: scale(1.08); }
         100% { opacity: 0.22; transform: scale(1); }
@@ -197,9 +193,6 @@
       }
       .sec-hero-idle {
         animation: secHeroBob 1.1s steps(2) infinite;
-      }
-      .sec-move-tile {
-        animation: secTargetPulse 1.2s ease-in-out infinite;
       }
       .sec-move-tile:hover {
         filter: brightness(1.12);
@@ -747,7 +740,7 @@
     }
   }
 
-  function rollAbilityChoices(st) {
+  function rollAbilityChoices() {
     const pool = ABILITY_POOL.slice();
     const picks = [];
     while (picks.length < 3 && pool.length > 0) {
@@ -787,7 +780,7 @@
     if (st.pendingChoices) return;
     if (st.choiceQueue.length > 0) {
       const lv = st.choiceQueue.shift();
-      st.pendingChoices = rollAbilityChoices(st);
+      st.pendingChoices = rollAbilityChoices();
       st.status = 'choosing';
       pushLog(st, `${st.sec}s · LV.${lv} PICK`);
     }
@@ -1196,7 +1189,7 @@
       if (!state.pendingChoices || state.status !== 'choosing') return;
       if (state.diceLeft <= 0) return;
       state.diceLeft -= 1;
-      state.pendingChoices = rollAbilityChoices(state);
+      state.pendingChoices = rollAbilityChoices();
       if (typeof playTone === 'function') playTone('click');
       pushLog(state, `${state.sec}s · DICE (${state.diceLeft}/${MAX_DICE})`);
       paint();
@@ -1571,11 +1564,16 @@
   function openSecRetExeWindow() {
     ensureIconStyles();
 
-    if (typeof window.openSecRetWindow === 'function') {
+    if (typeof window.openSecRetWindow === 'function' && !window.__openingSecRetFromModule) {
+      window.__openingSecRetFromModule = true;
       try {
         window.openSecRetWindow();
         return;
-      } catch {}
+      } catch {
+        // fallback below
+      } finally {
+        window.__openingSecRetFromModule = false;
+      }
     }
 
     let winEl = document.getElementById(SECRET_WIN_ID);
@@ -1694,12 +1692,32 @@
     }
   }
 
-  function initSecRetIconSync() {
-    ensureSecRetIcon();
-    const observer = new MutationObserver(() => {
+  let iconSyncRafId = null;
+  function scheduleSecRetIconSync() {
+    if (iconSyncRafId !== null) return;
+    iconSyncRafId = requestAnimationFrame(() => {
+      iconSyncRafId = null;
       ensureSecRetIcon();
     });
-    observer.observe(document.documentElement || document.body, { childList: true, subtree: true });
+  }
+
+  function initSecRetIconSync() {
+    ensureSecRetIcon();
+    const observer = new MutationObserver(mutations => {
+      for (const m of mutations) {
+        if (m.type !== 'childList' || !m.addedNodes.length) continue;
+        for (const node of m.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          if (node.id === SECRET_DESKTOP_BTN_ID || node.closest(`#${SECRET_DESKTOP_BTN_ID}`)) continue;
+          if (node.matches?.('#desktop-icons, .desktop-icons, .desktop, [data-app], [data-win], [data-target], button, a, .desktop-icon, .icon-item') ||
+              node.querySelector?.('[data-app], [data-win], [data-target], button, a, .desktop-icon, .icon-item')) {
+            scheduleSecRetIconSync();
+            return;
+          }
+        }
+      }
+    });
+    observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
