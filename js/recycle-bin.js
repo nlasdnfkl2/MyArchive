@@ -1,11 +1,11 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Retro Recycle Bin Utility (RECYCLE.BIN)
-// (Public Read/Restore, Anonymous UI, 30-Day Auto Expiry, Role-Based Permanent Delete, GAS Sync)
+// (Owner/Admin Restore & Permanent Delete, Anonymous UI, 30-Day Auto Expiry, GAS Sync)
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.recycleBin = 'v2026.11.26-recycle-bin-v4';
+  window.__MOD_VERSIONS.recycleBin = 'v2026.12.06-recycle-bin-owner-restore';
 
   const DEFAULT_GAS_URL =
     'https://script.google.com/macros/s/AKfycbwH-hzWi2Z3_oTFt0PWBhzYMP10VEx4e-32E9EW7d5SMF2k_bwxQL0_3ONaQ8Ze3sdKUQ/exec';
@@ -107,7 +107,8 @@
     return clean;
   }
 
-  function canDeleteEntry(entry) {
+  // 원 소유자 또는 관리자만 복원·영구 삭제 가능
+  function canManageEntry(entry) {
     if (isAdminUser()) return true;
     const u = getActiveSessionUser();
     if (!u) return false;
@@ -124,6 +125,14 @@
     if (ownerUser && ownerUser === myName) return true;
     if (ownerId && myId && ownerId === myId) return true;
     return false;
+  }
+
+  function canRestoreEntry(entry) {
+    return canManageEntry(entry);
+  }
+
+  function canDeleteEntry(entry) {
+    return canManageEntry(entry);
   }
 
   function parseDateMs(val) {
@@ -284,25 +293,30 @@
   function restoreFromRecycleBin(binId) {
     const list = loadBin();
     const idx = list.findIndex(x => x.binId === binId);
-    const removed = idx !== -1 ? list.splice(idx, 1)[0] : null;
-    if (idx !== -1) {
-      saveBin(list);
-      if (removed && removed.payload) {
-        const restoredItem = { ...removed.payload };
-        if (removed._ownerUser && !restoredItem.author) restoredItem.author = removed._ownerUser;
-        if (removed._ownerId && !restoredItem.ownerId) restoredItem.ownerId = removed._ownerId;
+    if (idx === -1) return null;
 
-        if (Array.isArray(window.archiveItems)) {
-          window.archiveItems.unshift(restoredItem);
-        }
-        window.dispatchEvent(new CustomEvent('recyclebin:restore', { detail: { item: restoredItem } }));
+    const target = list[idx];
+    if (!canRestoreEntry(target)) return false;
+
+    const removed = list.splice(idx, 1)[0];
+    saveBin(list);
+
+    if (removed && removed.payload) {
+      const restoredItem = { ...removed.payload };
+      if (removed._ownerUser && !restoredItem.author) restoredItem.author = removed._ownerUser;
+      if (removed._ownerId && !restoredItem.ownerId) restoredItem.ownerId = removed._ownerId;
+
+      if (Array.isArray(window.archiveItems)) {
+        window.archiveItems.unshift(restoredItem);
       }
-      tone('open');
+      window.dispatchEvent(new CustomEvent('recyclebin:restore', { detail: { item: restoredItem } }));
     }
+    tone('open');
 
     postToGas({
       action: 'restore_recycle_bin',
-      id: binId
+      id: binId,
+      requester: getRequesterName()
     }).catch(() => {});
 
     return removed ? removed.payload : null;
@@ -424,7 +438,7 @@
       </div>
 
       <div class="rb-notice">
-        누구나 삭제된 기록을 확인·복원할 수 있으며, 작성자·삭제자 정보는 표시되지 않습니다. 영구 삭제는 본인 게시물(관리자는 전체) 또는 30일 경과 시 자동 처리됩니다.
+        복원 및 영구 삭제는 원 소유자 또는 관리자 계정만 가능하며, 작성자·삭제자 정보는 표시되지 않습니다. 보관 기간(30일)이 지나면 자동으로 정리됩니다.
       </div>
 
       <div id="rb-feedback" style="font-size:0.72rem;font-weight:800;color:#b30000;margin-bottom:6px;display:none;"></div>
@@ -437,16 +451,17 @@
             const title = p.title || p.name || '이름 없는 기록';
             const cat = p.category || p.type || '기록';
             const remainText = formatRemainingDays(entry.deletedAtMs, nowMs);
+            const restorable = canRestoreEntry(entry);
             const deletable = canDeleteEntry(entry);
             return `
               <div class="rb-row" data-bin-id="${escHtml(entry.binId)}">
                 <div style="min-width:0;flex:1;">
-                  <div class="rb-title">[${escHtml(cat)}] ${escHtml(title)}</div>
-                  <div class="rb-meta">삭제 시각: ${escHtml(entry.deletedAt)} · ${escHtml(remainText)}</div>
+                  <div class="rb-title">[${escHtml(cat)}]${escHtml(title)}</div>
+                  <div class="rb-meta">삭제 시각: ${escHtml(entry.deletedAt)} ·${escHtml(remainText)}</div>
                 </div>
                 <div class="rb-actions">
-                  <button type="button" class="btn95 sm green" data-rb-restore="${escHtml(entry.binId)}">복원</button>
-                  <button type="button" class="btn95 sm" data-rb-del="${escHtml(entry.binId)}" ${!deletable ? 'disabled title="본인 게시물 또는 관리자만 영구 삭제 가능"' : ''}>영구 삭제</button>
+                  <button type="button" class="btn95 sm green" data-rb-restore="${escHtml(entry.binId)}" ${!restorable ? 'disabled title="원 소유자 또는 관리자만 복원 가능"' : ''}>복원</button>
+                  <button type="button" class="btn95 sm" data-rb-del="${escHtml(entry.binId)}" ${!deletable ? 'disabled title="원 소유자 또는 관리자만 영구 삭제 가능"' : ''}>영구 삭제</button>
                 </div>
               </div>
             `;
@@ -488,7 +503,11 @@
 
     container.querySelectorAll('[data-rb-restore]').forEach(btn => {
       btn.addEventListener('click', () => {
-        restoreFromRecycleBin(btn.dataset.rbRestore);
+        const res = restoreFromRecycleBin(btn.dataset.rbRestore);
+        if (res === false) {
+          showFeedback('원 소유자 또는 관리자 계정만 복원할 수 있습니다.');
+          return;
+        }
         renderRecycleBin(container);
       });
     });
@@ -496,7 +515,7 @@
     container.querySelectorAll('[data-rb-del]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (!deletePermanently(btn.dataset.rbDel)) {
-          showFeedback('본인 게시물 또는 관리자 계정만 영구 삭제할 수 있습니다.');
+          showFeedback('원 소유자 또는 관리자 계정만 영구 삭제할 수 있습니다.');
           return;
         }
         renderRecycleBin(container);
@@ -561,6 +580,7 @@
     sync: syncFromCloud,
     getItems: loadBin,
     isAdmin: isAdminUser,
+    canRestore: canRestoreEntry,
     canDelete: canDeleteEntry
   };
   window.openRecycleBinWindow = openRecycleBinWindow;
