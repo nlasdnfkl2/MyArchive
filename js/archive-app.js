@@ -547,55 +547,176 @@ async function spawnDetailWindow(item) {
     populateWin95DateSelects(editForm.dateY, editForm.dateM, editForm.dateD, item.watchDate);
   }
 
-  // 연관 작품 조회
+  // 연관 작품 조회 (내 보관함 우선 매칭 + 외부 메타데이터 보완)
   const statusEl = winEl.querySelector('.rec-status-msg');
   const recGrid = winEl.querySelector('.rec-grid');
   try {
-    let recs = [];
+    const normalizeTitle = s => String(s || '').trim().toLowerCase();
+    const currentTitleNorm = normalizeTitle(item.title);
+    const currentCreatorNorm = normalizeTitle(item.creator);
+    const currentGenreNorm = normalizeTitle(item.genre && item.genre !== '일반' ? item.genre : '');
+
+    // 1순위: 현재 보관함(archiveItems) 내 연관 기록 점수화
+    const localRecs = (Array.isArray(archiveItems) ? archiveItems : [])
+      .filter(other => {
+        if (!other) return false;
+        if (item.id && other.id && String(other.id) === String(item.id)) return false;
+        return normalizeTitle(other.title) !== currentTitleNorm;
+      })
+      .map(other => {
+        let score = 0;
+        const oCreator = normalizeTitle(other.creator);
+        const oGenre = normalizeTitle(other.genre && other.genre !== '일반' ? other.genre : '');
+        const oText = `${other.title || ''} ${other.creator || ''} ${other.genre || ''} ${other.review || ''}`.toLowerCase();
+
+        if (other.category === item.category) score += 2;
+        if (currentCreatorNorm && currentCreatorNorm !== '미상' && oCreator && (oCreator.includes(currentCreatorNorm) || currentCreatorNorm.includes(oCreator))) {
+          score += 5;
+        }
+        if (currentGenreNorm && oGenre && (oGenre.includes(currentGenreNorm) || currentGenreNorm.includes(oGenre))) {
+          score += 3;
+        }
+        if (currentCreatorNorm && currentCreatorNorm !== '미상' && oText.includes(currentCreatorNorm)) {
+          score += 2;
+        }
+        return { item: other, score };
+      })
+      .filter(entry => entry.score >= 2)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(entry => {
+        const o = entry.item;
+        const q = encodeURIComponent(`${o.creator || ''} ${o.title || ''}`.trim());
+        return {
+          localItem: o,
+          title: o.title || '제목 미상',
+          creator: `${o.creator || '제작자 미상'}${o.category ? ` · ${o.category}` : ''}`,
+          thumb: o.coverUrl || FALLBACK_COVER,
+          yt: `https://www.youtube.com/results?search_query=${q}`,
+          link: o.sourceUrl || ''
+        };
+      });
+
+    // 2순위: 외부 메타데이터 조회 (부족한 슬롯 채우기)
+    const externalRecs = [];
+    const seenTitles = new Set([currentTitleNorm, ...localRecs.map(r => normalizeTitle(r.title))]);
+
+    const pushUniqueExternal = cand => {
+      const key = normalizeTitle(cand.title);
+      if (!cand.title || seenTitles.has(key) || externalRecs.length >= 3) return;
+      seenTitles.add(key);
+      externalRecs.push(cand);
+    };
+
     if (item.category === '음악') {
-      const q = encodeURIComponent(`${item.creator} ${item.genre !== '일반' ? item.genre : ''}`.trim());
-      const json = await (await fetch(`https://itunes.apple.com/search?term=${q}&country=KR&media=music&limit=6`)).json();
-      recs = (json.results || []).filter(r => (r.trackName || '').toLowerCase() !== item.title.toLowerCase()).slice(0, 3).map(r => ({
-        title: r.trackName || r.collectionName, creator: r.artistName,
-        thumb: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '600x600bb') : FALLBACK_COVER,
-        yt: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${r.artistName} ${r.trackName}`)}`, link: r.trackViewUrl || ''
-      }));
+      const cleanTitle = typeof cleanMusicSearchTitle === 'function'
+        ? cleanMusicSearchTitle(item.title)
+        : String(item.title || '');
+      const cleanCreator = typeof cleanMusicSearchTitle === 'function'
+        ? cleanMusicSearchTitle(item.creator)
+        : String(item.creator || '');
+      const genrePart = item.genre && item.genre !== '일반' && item.genre !== '음악' ? item.genre : '';
+      const queries = [
+        `${cleanCreator} ${genrePart}`.trim(),
+        cleanCreator.trim(),
+        cleanTitle.trim()
+      ].filter(Boolean);
+
+      for (const qRaw of queries) {
+        if (localRecs.length + externalRecs.length >= 3) break;
+        const json = await (await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(qRaw)}&country=KR&media=music&entity=song&limit=8`)).json();
+        (json.results || []).forEach(r => {
+          const track = r.trackName || r.collectionName || '';
+          const artist = r.artistName || '아티스트 미상';
+          pushUniqueExternal({
+            title: track,
+            creator: artist,
+            thumb: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '600x600bb') : FALLBACK_COVER,
+            yt: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${artist} ${track}`)}`,
+            link: r.trackViewUrl || r.collectionViewUrl || ''
+          });
+        });
+      }
     } else if (item.category === '영상') {
-      const q = encodeURIComponent(`${item.genre !== '일반' ? item.genre : item.creator}`);
-      const json = await (await fetch(`https://itunes.apple.com/search?term=${q}&country=KR&media=movie&limit=6`)).json();
-      recs = (json.results || []).filter(r => (r.trackName || '').toLowerCase() !== item.title.toLowerCase()).slice(0, 3).map(r => ({
-        title: r.trackName, creator: r.artistName || r.primaryGenreName,
-        thumb: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '300x300bb') : FALLBACK_COVER,
-        yt: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${r.trackName} 예고편`)}`, link: r.trackViewUrl || ''
-      }));
+      const genrePart = item.genre && item.genre !== '일반' && item.genre !== '영상' ? item.genre : '';
+      const creatorPart = item.creator && item.creator !== '미상' ? item.creator : '';
+      const queries = [
+        `${genrePart} ${creatorPart}`.trim(),
+        genrePart.trim(),
+        creatorPart.trim(),
+        String(item.title || '').trim()
+      ].filter(Boolean);
+
+      for (const qRaw of queries) {
+        if (localRecs.length + externalRecs.length >= 3) break;
+        const json = await (await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(qRaw)}&country=KR&media=movie&limit=8`)).json();
+        (json.results || []).forEach(r => {
+          const movieTitle = r.trackName || r.collectionName || '';
+          pushUniqueExternal({
+            title: movieTitle,
+            creator: r.artistName || r.primaryGenreName || '영상',
+            thumb: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '300x300bb') : FALLBACK_COVER,
+            yt: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${movieTitle} 리뷰 예고편`)}`,
+            link: r.trackViewUrl || ''
+          });
+        });
+      }
     } else {
-      const q = encodeURIComponent(`${item.creator !== '미상' ? item.creator : item.title}`);
-      const json = await (await fetch(`https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=6`)).json();
-      recs = (json.items || []).map(v => v.volumeInfo).filter(info => (info.title || '').toLowerCase() !== item.title.toLowerCase()).slice(0, 3).map(info => ({
-        title: info.title, creator: (info.authors || ['저자미상']).join(', '),
-        thumb: ((info.imageLinks && info.imageLinks.thumbnail) || FALLBACK_COVER).replace(/^http:\/\//i, 'https://'),
-        yt: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${info.title} 책 리뷰`)}`, link: info.infoLink || ''
-      }));
+      const qRaw = (item.creator && item.creator !== '미상' ? item.creator : item.title || '').trim();
+      if (qRaw) {
+        const json = await (await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(qRaw)}&maxResults=6`)).json();
+        (json.items || []).forEach(v => {
+          const info = v.volumeInfo || {};
+          pushUniqueExternal({
+            title: info.title || '',
+            creator: (info.authors || ['저자미상']).join(', '),
+            thumb: ((info.imageLinks && info.imageLinks.thumbnail) || FALLBACK_COVER).replace(/^http:\/\//i, 'https://'),
+            yt: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${info.title || ''} 책 리뷰`)}`,
+            link: info.infoLink || ''
+          });
+        });
+      }
     }
 
-    if (!recs.length) statusEl.textContent = '일치하는 연관 추천 자료가 없습니다.';
-    else {
-      statusEl.textContent = `유사 자료 ${recs.length}건을 검색했습니다.`;
-      recGrid.innerHTML = recs.map(r => `
-        <div class="rec-card">
+    const recs = [...localRecs, ...externalRecs].slice(0, 3);
+
+    if (!recs.length) {
+      statusEl.textContent = '일치하는 연관 추천 자료가 없습니다.';
+      recGrid.innerHTML = '';
+    } else {
+      statusEl.textContent = `연관 자료 ${recs.length}건을 불러왔습니다. (보관함 ${localRecs.length}건 · 외부 ${Math.max(0, recs.length - localRecs.length)}건)`;
+      recGrid.innerHTML = recs.map((r, idx) => `
+        <div class="rec-card" data-rec-idx="${idx}">
           <div>
             <img class="rec-thumb" src="${esc(r.thumb)}" alt="${esc(r.title)}" onerror="this.onerror=null;this.src='${FALLBACK_COVER}';" />
             <div style="font-size:0.84rem; font-weight:900; margin-bottom:2px;">${esc(r.title)}</div>
             <div style="font-size:0.74rem; font-weight:700; color:#4a4a4a; margin-bottom:8px;">${esc(r.creator)}</div>
           </div>
           <div style="display:flex; gap:5px;">
-            <a class="btn95 pink sm" style="flex:1;" href="${r.yt}" target="_blank" rel="noopener noreferrer">[PLAY] YouTube</a>
+            ${r.localItem
+              ? `<button type="button" class="btn95 yellow sm btn-open-local-rec" style="flex:1;">기록 열람</button>`
+              : `<a class="btn95 pink sm" style="flex:1;" href="${r.yt}" target="_blank" rel="noopener noreferrer">[PLAY] YouTube</a>`
+            }
             ${r.link ? `<a class="btn95 sm" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">정보</a>` : ''}
           </div>
         </div>
       `).join('');
+
+      recGrid.querySelectorAll('.btn-open-local-rec').forEach(btn => {
+        const card = btn.closest('.rec-card');
+        const idx = Number(card?.dataset.recIdx);
+        const targetLocal = recs[idx]?.localItem;
+        if (targetLocal) {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            spawnDetailWindow(targetLocal);
+          });
+        }
+      });
     }
-  } catch { statusEl.textContent = '연관 자료 조회 중 통신 오류가 발생했습니다.'; }
+  } catch {
+    statusEl.textContent = '연관 자료 조회 중 통신 오류가 발생했습니다.';
+  }
 }
 
 // 상세 창 수정/삭제 버튼 전역 위임 처리 (작성자·관리자·공용 권한 검증 포함)
