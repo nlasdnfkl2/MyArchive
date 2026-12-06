@@ -4,7 +4,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.windowMgr = typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v2026.11.30-clean-desktop-folders';
+window.__MOD_VERSIONS.windowMgr = typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v2026.12.06-clean-desktop-folders';
 
 const ALL_DESKTOP_THEMES = [
   'theme-teal',
@@ -17,6 +17,8 @@ const ALL_DESKTOP_THEMES = [
 ];
 
 const PORTFOLIO_VIRTUAL_URL = 'https://nlasdnfkl2.github.io/my-webpage/';
+const LIBTEACHER_INTERVIEW_URL = 'https://nlasdnfkl2.github.io/Imyong_Myeonjeob_LibTeacher_plus/';
+
 const WM_RESPONSIVE_STYLE_ID = 'myarchive95-wm-responsive-style';
 const ACCOUNT_POPUP_ID = 'myarchive95-account-menu-popup';
 const JUKEBOX_WIDGET_ID = 'win95-mini-jukebox-widget';
@@ -678,7 +680,6 @@ function ensureMiniJukeboxWidget() {
   `;
   (document.body || document.documentElement).appendChild(widget);
 
-  // 위젯 드래그 이동
   const titlebar = widget.querySelector('.jbw-titlebar');
   let dragging = false;
   let sx = 0;
@@ -1045,6 +1046,7 @@ document.addEventListener('click', e => {
 function sanitizeRetroWindowTitle(rawTitle) {
   return String(rawTitle || '')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '')
+    .replace(/오디오\s*비주얼라이저?/gi, '연관어 망 분석기')
     .replace(/^\[\s*\]\s*/, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -1297,33 +1299,47 @@ document.addEventListener('click', e => {
 });
 
 // ============================================================
-// 2-0. 포트폴리오 가상 브라우저 윈도우 (#win-portfolio)
+// 2-0. 포트폴리오 & 사서교사 임용 면접 가상 브라우저 윈도우 (#win-portfolio)
 // ============================================================
-function openPortfolioWindow(forceReload = false) {
+function openPortfolioWindow(forceReload = false, customUrl = '') {
+  const targetUrl = String(customUrl || '').trim() || PORTFOLIO_VIRTUAL_URL;
   const winEl = document.getElementById('win-portfolio');
   const frameEl = document.getElementById('portfolio-frame');
   const urlBar = document.getElementById('portfolio-url-bar');
   const extLink = document.getElementById('btn-portfolio-ext');
   const statusLeft = document.getElementById('portfolio-status-left');
 
-  if (urlBar) urlBar.value = PORTFOLIO_VIRTUAL_URL;
-  if (extLink) extLink.href = PORTFOLIO_VIRTUAL_URL;
+  if (urlBar) urlBar.value = targetUrl;
+  if (extLink) extLink.href = targetUrl;
 
   if (frameEl) {
     const currentSrc = frameEl.getAttribute('src');
     const suspendedSrc = frameEl.dataset.suspendedSrc;
-    if (!currentSrc || currentSrc === 'about:blank' || forceReload) {
+    const urlChanged = currentSrc && currentSrc !== 'about:blank' && currentSrc !== targetUrl;
+    if (!currentSrc || currentSrc === 'about:blank' || forceReload || urlChanged) {
       delete frameEl.dataset.suspendedSrc;
-      frameEl.setAttribute('src', suspendedSrc || PORTFOLIO_VIRTUAL_URL);
-      if (statusLeft) statusLeft.textContent = `불러오는 중: ${PORTFOLIO_VIRTUAL_URL}`;
+      frameEl.setAttribute('src', suspendedSrc && !urlChanged && !forceReload ? suspendedSrc : targetUrl);
+      if (statusLeft) statusLeft.textContent = `불러오는 중: ${targetUrl}`;
     } else if (statusLeft) {
-      statusLeft.textContent = `연결됨: ${PORTFOLIO_VIRTUAL_URL}`;
+      statusLeft.textContent = `연결됨: ${targetUrl}`;
     }
   }
 
   if (winEl) {
     openWindow('win-portfolio');
+  } else {
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
   }
+}
+
+function openLibTeacherInterviewWindow(forceReload = false) {
+  if (typeof window.openVirtualBrowser === 'function') {
+    try {
+      window.openVirtualBrowser(LIBTEACHER_INTERVIEW_URL);
+      return;
+    } catch {}
+  }
+  openPortfolioWindow(forceReload, LIBTEACHER_INTERVIEW_URL);
 }
 
 function bindPortfolioWindow() {
@@ -1331,13 +1347,14 @@ function bindPortfolioWindow() {
   const frameEl = document.getElementById('portfolio-frame');
   const reloadBtn = document.getElementById('btn-portfolio-reload');
   const statusLeft = document.getElementById('portfolio-status-left');
+  const urlBar = document.getElementById('portfolio-url-bar');
 
   if (iconPortfolio && !iconPortfolio.dataset.portfolioBound) {
     iconPortfolio.dataset.portfolioBound = 'true';
     iconPortfolio.addEventListener('click', e => {
       e.preventDefault();
       e.stopPropagation();
-      openPortfolioWindow(false);
+      openPortfolioWindow(false, PORTFOLIO_VIRTUAL_URL);
     });
   }
 
@@ -1345,7 +1362,8 @@ function bindPortfolioWindow() {
     reloadBtn.dataset.portfolioBound = 'true';
     reloadBtn.addEventListener('click', () => {
       if (typeof playRetroTone === 'function') playRetroTone('click');
-      openPortfolioWindow(true);
+      const activeUrl = (urlBar && urlBar.value && urlBar.value.trim()) || PORTFOLIO_VIRTUAL_URL;
+      openPortfolioWindow(true, activeUrl);
     });
   }
 
@@ -1354,7 +1372,7 @@ function bindPortfolioWindow() {
     frameEl.addEventListener('load', () => {
       const src = frameEl.getAttribute('src');
       if (src && src !== 'about:blank' && statusLeft) {
-        statusLeft.textContent = `로드 완료: ${PORTFOLIO_VIRTUAL_URL}`;
+        statusLeft.textContent = `로드 완료: ${src}`;
       }
     });
   }
@@ -1374,7 +1392,7 @@ function openAboutAndLicenseWindow(initialTab = 'creator') {
     winEl.dataset.winTitle = '제작자 및 라이선스 정보 — MY-ARCHIVE 95';
     winEl.dataset.dynamic = 'true';
 
-    const buildVer = window.__MOD_VERSIONS?.windowMgr || 'v2026.11.30';
+    const buildVer = window.__MOD_VERSIONS?.windowMgr || 'v2026.12.06';
 
     winEl.innerHTML = `
       <div class="win-titlebar draggable">
@@ -1545,6 +1563,25 @@ function hideSecRetHoverTooltip() {
   if (tt) tt.style.display = 'none';
 }
 
+function bindSecRetHoverTooltipEvents(el) {
+  if (!el || el.dataset.secRetTooltipBound === 'true') return;
+  el.dataset.secRetTooltipBound = 'true';
+  el.addEventListener('pointerenter', e => {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    positionSecRetHoverTooltip(e.clientX, e.clientY);
+  });
+  el.addEventListener('pointermove', e => {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    const tt = document.getElementById('sec-ret-hover-tooltip');
+    if (tt && tt.style.display === 'block') {
+      positionSecRetHoverTooltip(e.clientX, e.clientY);
+    }
+  });
+  el.addEventListener('pointerleave', () => {
+    hideSecRetHoverTooltip();
+  });
+}
+
 function openSecRetWindow() {
   const winId = 'win-sec-ret';
   hideSecRetHoverTooltip();
@@ -1685,7 +1722,7 @@ const DESKTOP_FOLDER_GROUPS = [
       { id: 'icon-cdplayer', label: 'CD Player', action: () => (window.Win95Widgets?.openCdPlayer ? window.Win95Widgets.openCdPlayer() : openWindow('win-jukebox')) },
       { id: 'icon-mood-music', label: 'Mood Music AI', action: () => (window.Win95Widgets?.openMoodMusic ? window.Win95Widgets.openMoodMusic() : openWindow('win-mood')) },
       { id: 'icon-mood', label: '기분별 명작 추천', action: () => openWindow('win-mood') },
-      { id: 'icon-visualizer', label: '오디오 비주얼라이저', action: () => openWindow('win-visualizer') }
+      { id: 'icon-visualizer', label: '연관어 망 분석기', action: () => openWindow('win-visualizer') }
     ]
   },
   {
@@ -1699,8 +1736,20 @@ const DESKTOP_FOLDER_GROUPS = [
       { id: 'icon-stamp', label: '인장·가계부', action: () => openWindow('win-stamp') },
       { id: 'icon-mailbox', label: '전자 우체통', action: () => openWindow('win-mailbox') },
       { id: 'icon-memo', label: '간이 메모장', action: () => openWindow('win-memo') },
-      { id: 'icon-graph', label: '연관어 망 분석', action: () => openWindow('win-graph') },
-      { id: 'icon-ocean', label: '정보바다 탐색기', action: () => openWindow('win-ocean') }
+      { id: 'icon-graph', label: '연관어 망 분석기', action: () => (document.getElementById('win-graph') ? openWindow('win-graph') : openWindow('win-visualizer')) },
+      {
+        id: 'icon-ocean',
+        label: '정보바다 탐색기',
+        action: () => {
+          if (typeof window.openVirtualBrowser === 'function') {
+            window.openVirtualBrowser('about:home');
+          } else if (document.getElementById('win-browser')) {
+            openWindow('win-browser');
+          } else {
+            openWindow('win-main');
+          }
+        }
+      }
     ]
   },
   {
@@ -1723,7 +1772,8 @@ const DESKTOP_FOLDER_GROUPS = [
       { id: 'icon-clock', label: 'Clock 95', action: () => window.Win95Widgets?.openClock?.() },
       { id: 'icon-print95', label: 'PRINT95.EXE', action: () => window.openPrint95Window?.() },
       { id: 'icon-setup-backup', label: 'SETUP.EXE', action: () => window.openSetupBackupWindow?.() },
-      { id: 'icon-portfolio', label: '포트폴리오', action: () => openPortfolioWindow(false) },
+      { id: 'icon-portfolio', label: '포트폴리오', action: () => openPortfolioWindow(false, PORTFOLIO_VIRTUAL_URL) },
+      { id: 'icon-libteacher-interview', label: '사서교사 임용 면접', action: () => openLibTeacherInterviewWindow(false) },
       { id: 'icon-about-license', label: '제작자 · 라이선스', action: () => openAboutAndLicenseWindow('creator') }
     ]
   }
@@ -1768,7 +1818,11 @@ function openDesktopFolderWindow(group) {
         <span class="wm-folder-item-art">${item.svg}</span>
         <span>${item.label}</span>
       `;
+      if (item.id === 'icon-sec-ret') {
+        bindSecRetHoverTooltipEvents(btn);
+      }
       btn.addEventListener('click', () => {
+        hideSecRetHoverTooltip();
         if (typeof playRetroTone === 'function') playRetroTone('open');
         item.action();
       });
@@ -1834,6 +1888,14 @@ function injectDesktopWidgetIcons() {
         <rect x="15" y="15" width="7" height="2" fill="#d63031"/>
       </svg>`,
     'icon-sec-ret': secRetHeroSvg,
+    'icon-libteacher-interview': `
+      <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="4" y="4" width="24" height="24" fill="#ffd83b" stroke="#111111" stroke-width="2"/>
+        <rect x="7" y="7" width="18" height="5" fill="#000080"/>
+        <rect x="8" y="15" width="16" height="2" fill="#111111"/>
+        <rect x="8" y="19" width="12" height="2" fill="#111111"/>
+        <rect x="8" y="23" width="9" height="2" fill="#008080"/>
+      </svg>`,
     'icon-print95': `
       <svg width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
         <rect x="8" y="3" width="16" height="8" fill="#ffffff" stroke="#111111" stroke-width="2"/>
@@ -1953,6 +2015,12 @@ function injectAboutMenuItems() {
       smId: 'sm-recycle-bin',
       label: 'RECYCLE.BIN (휴지통)...',
       action: () => window.openRecycleBinWindow?.()
+    },
+    {
+      mnuId: 'mnu-open-libteacher-interview',
+      smId: 'sm-libteacher-interview',
+      label: '사서교사 임용 면접...',
+      action: () => openLibTeacherInterviewWindow(false)
     },
     {
       mnuId: 'mnu-open-about-license',
@@ -2100,6 +2168,7 @@ document.addEventListener('DOMContentLoaded', () => {
   syncWindowManagerViewportHeight();
   installSyncStatusIconWrapper();
   ensureAccountPopup();
+  ensureSecRetHoverTooltip();
   applyDesktopPreferences();
   injectDesktopWidgetIcons();
   injectAboutMenuItems();
@@ -2195,6 +2264,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el && !el.dataset.bound) {
       el.dataset.bound = 'true';
       el.addEventListener('click', () => window.openSetupBackupWindow?.());
+    }
+  });
+
+  ['mnu-open-libteacher-interview', 'sm-libteacher-interview'].forEach(sel => {
+    const el = document.getElementById(sel);
+    if (el && !el.dataset.bound) {
+      el.dataset.bound = 'true';
+      el.addEventListener('click', () => openLibTeacherInterviewWindow(false));
     }
   });
 
@@ -2365,6 +2442,7 @@ window.openTaskManager = openTaskManager;
 window.startWin95Screensaver = startWin95Screensaver;
 window.openAboutAndLicenseWindow = openAboutAndLicenseWindow;
 window.openPortfolioWindow = openPortfolioWindow;
+window.openLibTeacherInterviewWindow = openLibTeacherInterviewWindow;
 window.openSecRetWindow = openSecRetWindow;
 window.clampWindowToViewport = clampWindowToViewport;
 window.applyAccountSwitch = applyAccountSwitch;
