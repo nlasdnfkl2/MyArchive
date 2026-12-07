@@ -14,6 +14,7 @@ window.GamePackModules.hilo = {
     }
 
     let streak = 0;
+    let bestStreak = 0;
     let feedback = '오른쪽 작품의 평점이 왼쪽 작품보다 높거나 같을지 맞추어 보십시오.';
 
     const pickPair = () => {
@@ -30,12 +31,15 @@ window.GamePackModules.hilo = {
       stage.innerHTML = `
         <div class="box-head">
           <span>작품 별점 하이로우 대결</span>
-          <span class="tag-mini">연속 정답: ${streak}연승</span>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <span class="tag-mini">연속 정답: ${streak}연승</span>
+            <span class="tag-mini" style="background:var(--brutal-yellow);">최고: ${bestStreak}연승</span>
+          </div>
         </div>
         <p style="font-size:0.82rem;font-weight:800;margin-bottom:10px;">${esc(feedback)}</p>
         <div class="gp-hilo-grid">
           <div class="sunken-box gp-anim-pop" style="text-align:center;background:#fff6bf;min-width:0;">
-            <div style="font-size:0.75rem;font-weight:800;">[기준 작품]</div>
+            <div style="font-size:0.75rem;font-weight:800;">[기준 작품 · ${esc(leftItem.category || '기록')}]</div>
             <div style="font-size:0.95rem;font-weight:900;margin:4px 0;word-break:break-word;">${esc(leftItem.title)}</div>
             <div style="font-size:0.75rem;color:#555;margin-bottom:6px;word-break:break-word;">${esc(leftItem.creator)}</div>
             <div style="font-size:1.15rem;font-weight:900;color:#d63031;display:flex;align-items:center;justify-content:center;gap:4px;">
@@ -43,7 +47,7 @@ window.GamePackModules.hilo = {
             </div>
           </div>
           <div class="sunken-box ${revealed ? 'gp-anim-pop' : ''}" style="text-align:center;background:#e8f8ff;min-width:0;">
-            <div style="font-size:0.75rem;font-weight:800;">[도전 작품]</div>
+            <div style="font-size:0.75rem;font-weight:800;">[도전 작품 · ${esc(rightItem.category || '기록')}]</div>
             <div style="font-size:0.95rem;font-weight:900;margin:4px 0;word-break:break-word;">${esc(rightItem.title)}</div>
             <div style="font-size:0.75rem;color:#555;margin-bottom:6px;word-break:break-word;">${esc(rightItem.creator)}</div>
             <div style="font-size:1.15rem;font-weight:900;color:#000080;display:flex;align-items:center;justify-content:center;gap:4px;">
@@ -65,6 +69,7 @@ window.GamePackModules.hilo = {
         revealed = true;
         if (Number(rightItem.rating) >= Number(leftItem.rating)) {
           streak++;
+          bestStreak = Math.max(bestStreak, streak);
           feedback = `[정답] 「${rightItem.title}」의 평점은 ${rightItem.rating}점입니다.`;
           playTone('fanfare');
         } else {
@@ -79,6 +84,7 @@ window.GamePackModules.hilo = {
         revealed = true;
         if (Number(rightItem.rating) < Number(leftItem.rating)) {
           streak++;
+          bestStreak = Math.max(bestStreak, streak);
           feedback = `[정답] 「${rightItem.title}」의 평점은 ${rightItem.rating}점입니다.`;
           playTone('fanfare');
         } else {
