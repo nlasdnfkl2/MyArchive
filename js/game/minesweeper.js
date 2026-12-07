@@ -1,5 +1,5 @@
 // ============================================================
-// GAMEPACK MODULE — 지뢰찾기 95 (8x8)
+// GAMEPACK MODULE — 지뢰찾기 95 (8x8 · 첫 클릭 안전 보장)
 // ============================================================
 
 window.GamePackModules = window.GamePackModules || {};
@@ -12,6 +12,7 @@ window.GamePackModules.mine = {
     let gameOver = false;
     let won = false;
     let boomPos = null;
+    let minesGenerated = false;
 
     const NUM_COLORS = {
       1: '#0000ff',
@@ -28,29 +29,33 @@ window.GamePackModules.mine = {
       Array.from({ length: SIZE }, () => ({ mine: false, open: false, flag: false, count: 0 }))
     );
 
-    let placed = 0;
-    while (placed < MINES) {
-      const r = Math.floor(Math.random() * SIZE);
-      const c = Math.floor(Math.random() * SIZE);
-      if (!board[r][c].mine) {
-        board[r][c].mine = true;
-        placed++;
-      }
-    }
-
-    for (let r = 0; r < SIZE; r++) {
-      for (let c = 0; c < SIZE; c++) {
-        if (board[r][c].mine) continue;
-        let cnt = 0;
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            const nr = r + dr, nc = c + dc;
-            if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc].mine) cnt++;
-          }
+    const generateMinesExcluding = (safeR, safeC) => {
+      let placed = 0;
+      while (placed < MINES) {
+        const r = Math.floor(Math.random() * SIZE);
+        const c = Math.floor(Math.random() * SIZE);
+        if (Math.abs(r - safeR) <= 1 && Math.abs(c - safeC) <= 1) continue;
+        if (!board[r][c].mine) {
+          board[r][c].mine = true;
+          placed++;
         }
-        board[r][c].count = cnt;
       }
-    }
+
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (board[r][c].mine) continue;
+          let cnt = 0;
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const nr = r + dr, nc = c + dc;
+              if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc].mine) cnt++;
+            }
+          }
+          board[r][c].count = cnt;
+        }
+      }
+      minesGenerated = true;
+    };
 
     const reveal = (r, c) => {
       if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return;
@@ -120,7 +125,7 @@ window.GamePackModules.mine = {
           </div>
         </div>
         <div style="margin-top:6px;font-size:0.74rem;font-weight:800;color:#444;">
-          조작법: 좌클릭으로 칸을 열고, 마우스 우클릭(또는 상단 [깃발 모드])으로 지뢰 위치를 표시하십시오.
+          조작법: 좌클릭으로 칸을 열고(첫 클릭 안전 보장), 마우스 우클릭(또는 상단 [깃발 모드])으로 지뢰 위치를 표시하십시오.
         </div>
       `;
 
@@ -158,6 +163,9 @@ window.GamePackModules.mine = {
             return;
           }
           if (cell.flag || cell.open) return;
+          if (!minesGenerated) {
+            generateMinesExcluding(r, c);
+          }
           if (cell.mine) {
             boomPos = { r, c };
             gameOver = true;
