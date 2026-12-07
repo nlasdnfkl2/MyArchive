@@ -1,11 +1,11 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Floating Win95 Widgets Controller
-// Standalone YouTube Playback + Playback Sync + Busan Lib Teacher Interview Widget + Mobile/Low-Res Guard
+// Standalone YouTube Playback + Playback Sync + Busan Lib Teacher Interview Widget + Mobile/Touch Guard
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.win95Widgets = 'v2026.12.06-busan-interview-widget-browser';
+  window.__MOD_VERSIONS.win95Widgets = 'v2026.12.07-touch-36px-manipulation';
 
   const WIDGET_STATE_KEY = 'myarchive95_widgets_state_v1';
   const WIDGET_RESPONSIVE_STYLE_ID = 'win95-widget-responsive-guard-style';
@@ -487,7 +487,7 @@
           color: #111111;
           user-select: none;
           pointer-events: auto;
-          touch-action: none;
+          touch-action: manipulation;
           box-sizing: border-box;
           display: flex;
           flex-direction: column;
@@ -531,8 +531,8 @@
           flex-shrink: 0;
         }
         .w95-w-btn {
-          width: 18px;
-          height: 16px;
+          width: 24px;
+          min-height: 24px;
           padding: 0;
           background: #c0c0c0;
           color: #111111;
@@ -541,10 +541,11 @@
           border-right: 1.5px solid #111111;
           border-bottom: 1.5px solid #111111;
           font-family: 'Consolas', monospace;
-          font-size: 0.7rem;
+          font-size: 0.72rem;
           font-weight: 900;
           line-height: 1;
           cursor: pointer;
+          touch-action: manipulation;
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -560,6 +561,7 @@
           min-width: 0;
           overflow-y: auto;
           overflow-x: hidden;
+          touch-action: manipulation;
           -webkit-overflow-scrolling: touch;
         }
         .w95-cd-top {
@@ -572,13 +574,13 @@
         .w95-cd-art {
           width: 66px;
           height: 66px;
-          object-fit: cover;
+          object-fit: contain;
+          background-color: #111111;
           flex-shrink: 0;
           border-top: 2px solid #808080;
           border-left: 2px solid #808080;
           border-right: 2px solid #ffffff;
           border-bottom: 2px solid #ffffff;
-          background: #111111;
         }
         .w95-cd-meta {
           min-width: 0;
@@ -657,13 +659,14 @@
           position: relative;
           flex: 1;
           min-width: 48px;
-          height: 12px;
+          height: 16px;
           background: #c0c0c0;
           border-top: 2px solid #808080;
           border-left: 2px solid #808080;
           border-right: 2px solid #ffffff;
           border-bottom: 2px solid #ffffff;
           cursor: pointer;
+          touch-action: manipulation;
         }
         .w95-cd-fill {
           height: 100%;
@@ -672,9 +675,9 @@
         }
         .w95-cd-thumb {
           position: absolute;
-          top: -2px;
+          top: -1px;
           width: 10px;
-          height: 12px;
+          height: 14px;
           background: #c0c0c0;
           border-top: 2px solid #ffffff;
           border-left: 2px solid #ffffff;
@@ -688,7 +691,7 @@
           gap: 5px;
         }
         .w95-cd-btn {
-          height: 34px;
+          min-height: 36px;
           min-width: 0;
           background: #c0c0c0;
           color: #111111;
@@ -701,10 +704,11 @@
           font-size: 0.82rem;
           font-weight: 900;
           cursor: pointer;
+          touch-action: manipulation;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          padding: 0 4px;
+          padding: 4px 6px;
         }
         .w95-cd-btn:active,
         .w95-cd-btn.pressed {
@@ -750,6 +754,7 @@
           font-weight: 900;
         }
         .w95-cal-nav-btn {
+          min-height: 28px;
           background: #c0c0c0;
           color: #111111;
           border-top: 1.5px solid #ffffff;
@@ -757,10 +762,11 @@
           border-right: 1.5px solid #111111;
           border-bottom: 1.5px solid #111111;
           font-family: 'Consolas', monospace;
-          font-size: 0.7rem;
+          font-size: 0.72rem;
           font-weight: 900;
-          padding: 1px 6px;
+          padding: 2px 7px;
           cursor: pointer;
+          touch-action: manipulation;
           flex-shrink: 0;
         }
         .w95-cal-nav-btn:active {
@@ -792,9 +798,10 @@
         .w95-cal-dow.sun { color: #c00000; }
         .w95-cal-dow.sat { color: #0000a8; }
         .w95-cal-day {
-          padding: 3px 0;
+          padding: 4px 0;
           font-weight: 700;
           cursor: pointer;
+          touch-action: manipulation;
           border: 1px solid transparent;
           min-width: 0;
         }
@@ -833,7 +840,8 @@
           margin-bottom: 8px;
         }
         .w95-mini-btn {
-          padding: 5px 8px;
+          min-height: 36px;
+          padding: 6px 8px;
           min-width: 0;
           background: #c0c0c0;
           color: #111111;
@@ -844,6 +852,7 @@
           font-size: 0.76rem;
           font-weight: 900;
           cursor: pointer;
+          touch-action: manipulation;
           text-align: center;
           white-space: nowrap;
           overflow: hidden;
@@ -871,9 +880,10 @@
         .w95-mini-btn.gray-noise:hover { background: #969696; }
         .w95-mood-input {
           width: 100%;
+          min-height: 36px;
           box-sizing: border-box;
-          padding: 5px 7px;
-          font-size: 0.76rem;
+          padding: 6px 8px;
+          font-size: 0.78rem;
           font-weight: 700;
           background: #ffffff;
           color: #111111;
@@ -883,6 +893,7 @@
           border-bottom: 2px solid #ffffff;
           margin-bottom: 8px;
           user-select: text;
+          touch-action: manipulation;
           min-width: 0;
         }
         .w95-mood-card {
@@ -945,12 +956,22 @@
           .w95-w-body {
             padding: 8px !important;
           }
+          .w95-w-btn {
+            width: 30px !important;
+            min-height: 30px !important;
+          }
           .w95-cd-art {
             width: 54px !important;
             height: 54px !important;
           }
           .w95-clock-main {
             font-size: 1.08rem !important;
+          }
+          .w95-cd-btn,
+          .w95-mini-btn,
+          .w95-cal-nav-btn {
+            min-height: 36px !important;
+            touch-action: manipulation !important;
           }
         }
         @media (max-width: 480px) {
@@ -962,7 +983,7 @@
           }
           .w95-mini-btn {
             font-size: 0.72rem !important;
-            padding: 5px 6px !important;
+            padding: 6px 6px !important;
           }
         }
       `;
@@ -1853,7 +1874,7 @@
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
           <button type="button" class="w95-mini-btn gray-noise w95-gn-reroll" style="flex:1;">다른 소음 랜덤 재생</button>
-          <a class="w95-mini-btn w95-gn-ext" href="${safeEsc(item.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;font-size:0.72rem;">YT 창</a>
+          <a class="w95-mini-btn w95-gn-ext" href="${safeEsc(item.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;font-size:0.72rem;display:inline-flex;align-items:center;">YT 창</a>
         </div>
       `
     });
