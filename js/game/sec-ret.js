@@ -1,11 +1,11 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — SEC-RET (1-Sec Turn Chess Return Defense + Leaderboard + Icon Patch)
-// (Self-Explanatory Visual UI, No Text Explanations, Retro Scanline & Pulse Effects)
+// (Self-Explanatory Visual UI, RET Ghost Trail, Keyboard Shortcuts, Retro Scanline FX)
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.secRet = 'v2026.12.06-sec-ret-v6-clean-observer-fx';
+  window.__MOD_VERSIONS.secRet = 'v2026.12.07-sec-ret-v7-os-synced';
 
   window.GamePackModules = window.GamePackModules || {};
 
@@ -23,7 +23,7 @@
   const CHOICE_LEVELS = new Set([2, 3, 4, 5, 7, 9, 12, 15, 18, 20, 23, 27, 30]);
 
   const SECRET_EXE_ICON_SVG = `
-    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" style="display:block;shape-rendering:crispEdges;">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" style="display:block;shape-rendering:crispEdges;">
       <rect x="2" y="2" width="28" height="28" fill="#141824" stroke="#ffe600" stroke-width="2"/>
       <circle cx="16" cy="16" r="9" fill="none" stroke="#05d9e8" stroke-width="2"/>
       <line x1="16" y1="16" x2="16" y2="10" stroke="#ffe600" stroke-width="2"/>
@@ -83,30 +83,6 @@
     const style = document.createElement('style');
     style.id = ICON_STYLE_ID;
     style.textContent = `
-      #${SECRET_DESKTOP_BTN_ID} {
-        display: inline-flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 4px;
-        width: 78px;
-        padding: 6px 4px;
-        cursor: pointer;
-        user-select: none;
-        background: transparent;
-        border: 1px dotted transparent;
-        color: #ffffff;
-        text-shadow: 1px 1px 1px #000000;
-        font-size: 0.72rem;
-        font-weight: 800;
-        text-align: center;
-      }
-      #${SECRET_DESKTOP_BTN_ID}:hover,
-      #${SECRET_DESKTOP_BTN_ID}:focus-visible {
-        border-color: #ffe600;
-        background: rgba(0, 0, 128, 0.45);
-        outline: none;
-      }
       .sec-ret-inline-icon,
       .sec-ret-sprite-slot {
         display: inline-flex;
@@ -404,6 +380,12 @@
   ];
 
   function getGasUrl() {
+    if (typeof GAS_WEB_APP_URL === 'string' && GAS_WEB_APP_URL.trim()) {
+      return GAS_WEB_APP_URL.trim();
+    }
+    if (typeof window.GAS_WEB_APP_URL === 'string' && window.GAS_WEB_APP_URL.trim()) {
+      return window.GAS_WEB_APP_URL.trim();
+    }
     if (typeof APPS_SCRIPT_URL === 'string' && APPS_SCRIPT_URL.trim()) {
       return APPS_SCRIPT_URL.trim();
     }
@@ -415,6 +397,10 @@
 
   function getCurrentPlayerName() {
     try {
+      if (typeof getCurrentUser === 'function') {
+        const u = getCurrentUser();
+        if (u && u.username) return String(u.username).trim();
+      }
       if (window.currentUser && window.currentUser.username) {
         return String(window.currentUser.username).trim();
       }
@@ -422,7 +408,7 @@
         return String(window.activeUser.username).trim();
       }
     } catch {}
-    return '공용';
+    return '문태양';
   }
 
   function computeScore(st) {
@@ -1038,9 +1024,25 @@
       return id;
     };
 
+    const handleKeyDown = (e) => {
+      if (destroyed) return;
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (state.status === 'choosing' && state.pendingChoices) {
+        if (e.key === '1' || e.key === '2' || e.key === '3') {
+          e.preventDefault();
+          selectAbility(Number(e.key) - 1);
+        } else if ((e.key === 'r' || e.key === 'R') && state.diceLeft > 0) {
+          e.preventDefault();
+          rerollChoices();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
     setCleanup(() => {
       destroyed = true;
       clearTimers();
+      window.removeEventListener('keydown', handleKeyDown);
     });
 
     async function refreshLeaderboard(forcePaint = true) {
@@ -1051,7 +1053,7 @@
     }
 
     async function submitScoreNow(playerNameInput = '') {
-      const playerName = String(playerNameInput || getCurrentPlayerName() || '공용').trim().slice(0, 20) || '공용';
+      const playerName = String(playerNameInput || getCurrentPlayerName() || '문태양').trim().slice(0, 20) || '문태양';
       const score = computeScore(state);
       lbStatusMsg = 'SYNC...';
       paint();
@@ -1135,7 +1137,7 @@
 
       if (state.defenses.aegis > 0 && state.sec % 4 === 0) {
         const gain = getShieldGain(state);
-        state.shield = Math.max(state.shield, gain);
+        state.shield = Math.max(st.shield, gain);
         markFx(state, state.x, state.y, '#05d9e8', `+${gain}`);
       }
 
@@ -1180,7 +1182,7 @@
       state.status = 'playing';
       pushLog(state, `${state.sec}s · +${card.badge}`);
 
-      if (typeof playTone === 'function') playTone('win');
+      if (typeof playTone === 'function') playTone('open');
       flushChoiceQueue(state);
       paint();
     }
@@ -1277,11 +1279,11 @@
         <div class="sunken-box gp-anim-pop" style="margin-top:8px;padding:9px;background:#ffe600;border:2.5px solid #111;box-shadow:4px 4px 0 #111;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px;">
             <div style="font-weight:900;font-size:0.84rem;letter-spacing:0.03em;">
-              ${(icons && icons.star) || ''} LV.${st.level}
+              ${(icons && icons.star) || ''} LV.${st.level} [1~3]
             </div>
             <button type="button" class="btn95 sm" id="secret-reroll-btn" ${st.diceLeft <= 0 ? 'disabled' : ''} style="display:inline-flex;align-items:center;gap:4px;">
               ${diceIcon}
-              <span>${st.diceLeft}/${MAX_DICE}</span>
+              <span>[R] ${st.diceLeft}/${MAX_DICE}</span>
             </button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:7px;">
@@ -1298,6 +1300,7 @@
                 <button type="button" class="btn95 sec-choice-card secret-choice-btn" data-cidx="${idx}" style="text-align:left;padding:7px 8px;background:#ffffff;display:flex;flex-direction:column;gap:4px;height:auto;white-space:normal;transition:transform 0.08s ease, box-shadow 0.08s ease;">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;">
                     <span style="display:inline-flex;align-items:center;gap:5px;font-weight:900;font-size:0.78rem;">
+                      <span class="tag-mini" style="padding:0 4px;">${idx + 1}</span>
                       ${iconSvg}
                       <span>${esc(c.name)}</span>
                     </span>
@@ -1317,6 +1320,7 @@
       const moveTargets = state.status === 'playing' && !busyTurn ? getMoveTargets(state) : [];
       const moveMap = new Map(moveTargets.map(t => [`${t.x},${t.y}`, t.mode]));
       const echoSnap = state.history.length >= 3 ? state.history[state.history.length - 3] : null;
+      const returnSnap = state.history.length >= 4 ? state.history[state.history.length - 4] : null;
       const previewCells = hoverTarget
         ? computeAttackPreviewCells(state, hoverTarget.x, hoverTarget.y, state.sec + 1, echoSnap)
         : new Set();
@@ -1358,7 +1362,8 @@
           const coordKey = `${x},${y}`;
           const isDark = (x + y) % 2 === 1;
           const isHero = state.x === x && state.y === y;
-          const isEcho = !isHero && echoSnap && echoSnap.x === x && echoSnap.y === y && state.attacks.retEcho > 0;
+          const isEcho = !isHero && echoSnap && echoSnap.x === x && echoSnap.y === y && (state.attacks.retEcho > 0 || state.defenses.return3s > 0);
+          const isReturnTrail = !isHero && !isEcho && returnSnap && returnSnap.x === x && returnSnap.y === y && state.defenses.return3s > 0;
           const enemy = getEnemyAt(state, x, y);
           const moveMode = moveMap.get(coordKey);
           const isPreview = previewCells.has(coordKey);
@@ -1392,6 +1397,8 @@
           let inner = '';
           if (isEcho) {
             inner += `<div style="position:absolute;inset:2px;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0.75;">${echoSvg}</div>`;
+          } else if (isReturnTrail) {
+            inner += `<span style="position:absolute;bottom:2px;left:2px;font-size:0.5rem;font-weight:900;background:#111;color:#39ff14;padding:0 2px;font-family:Consolas,monospace;pointer-events:none;">-3s</span>`;
           }
           if (enemy) {
             const eSvg = wrapSprite(spriteBank.enemies[enemy.type] || spriteBank.enemies.pawn, 21);
@@ -1581,17 +1588,18 @@
       winEl = document.createElement('div');
       winEl.id = SECRET_WIN_ID;
       winEl.className = 'floating-win';
-      winEl.dataset.winTitle = 'SEC-RET.exe';
+      winEl.dataset.winTitle = '[EXE] SEC-RET.exe';
       winEl.dataset.dynamic = 'true';
       winEl.style.cssText = 'width:min(680px, calc(100vw - 16px)); left:96px; top:56px; z-index:220;';
       winEl.innerHTML = `
-        <div class="win-titlebar draggable">
+        <div class="win-titlebar draggable" style="background:#000080;color:#ffffff;">
           <div class="win-title-left">
-            <span style="display:inline-flex;align-items:center;gap:6px;">SEC-RET.exe</span>
+            <span class="win-title-dot" style="background:#ffe600;"></span>
+            <span>SEC-RET.exe — 1-Sec Return Defense</span>
           </div>
-          <div class="win-ctrl-btns">
+          <div class="win-controls">
             <button type="button" class="win-ctrl-btn" data-action="minimize" data-target="${SECRET_WIN_ID}" title="_">_</button>
-            <button type="button" class="win-ctrl-btn" data-action="close" data-target="${SECRET_WIN_ID}" title="X">X</button>
+            <button type="button" class="win-ctrl-btn close" data-action="close" data-target="${SECRET_WIN_ID}" title="X">X</button>
           </div>
         </div>
         <div class="win-body" style="padding:10px;max-height:78vh;overflow-y:auto;">
@@ -1618,7 +1626,7 @@
       }
       mod.render({
         stage,
-        icons: window.ICONS || window.RetroIcons || {},
+        icons: window.ICONS || window.RetroIcons || window.GAMEPACK_PIXEL_ICONS || {},
         playTone: window.playRetroTone || function () {},
         esc: window.esc || function (s) {
           return String(s ?? '').replace(/[&<>"']/g, c => ({
@@ -1636,7 +1644,7 @@
     ensureIconStyles();
 
     const existingCandidates = Array.from(
-      document.querySelectorAll('[data-app], [data-win], [data-target], button, a, .desktop-icon, .icon-item')
+      document.querySelectorAll('[data-app], [data-win], [data-target], button, a, .desktop-icon, .desk-icon, .icon-item')
     ).filter(el => {
       if (el.id === SECRET_DESKTOP_BTN_ID) return false;
       const txt = (el.textContent || '').trim().toUpperCase();
@@ -1653,7 +1661,7 @@
           openSecRetExeWindow();
         });
       }
-      const iconBox = el.querySelector('.icon-img, .app-icon, svg, img');
+      const iconBox = el.querySelector('.desk-icon-box, .icon-img, .app-icon, svg, img');
       if (!iconBox) {
         const wrap = document.createElement('span');
         wrap.className = 'sec-ret-inline-icon';
@@ -1668,22 +1676,21 @@
     });
 
     const desktopContainer =
-      document.querySelector('#desktop-icons') ||
       document.querySelector('.desktop-icons') ||
+      document.querySelector('#desktop-icons') ||
       document.querySelector('.desktop');
 
     if (desktopContainer && !document.getElementById(SECRET_DESKTOP_BTN_ID)) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.id = SECRET_DESKTOP_BTN_ID;
+      btn.className = 'desk-icon';
       btn.title = 'SEC-RET.exe';
-      btn.innerHTML = `${SECRET_EXE_ICON_SVG}<span>SEC-RET.exe</span>`;
+      btn.innerHTML = `
+        <div class="desk-icon-box" style="background:#141824;display:flex;align-items:center;justify-content:center;">${SECRET_EXE_ICON_SVG}</div>
+        <span>SEC-RET.exe</span>
+      `;
       btn.addEventListener('click', e => {
-        e.preventDefault();
-        e.stopPropagation();
-        openSecRetExeWindow();
-      });
-      btn.addEventListener('dblclick', e => {
         e.preventDefault();
         e.stopPropagation();
         openSecRetExeWindow();
@@ -1703,14 +1710,25 @@
 
   function initSecRetIconSync() {
     ensureSecRetIcon();
+
+    window.addEventListener('window:closed', ev => {
+      if (ev.detail && ev.detail.id === SECRET_WIN_ID) {
+        const winEl = document.getElementById(SECRET_WIN_ID);
+        if (winEl && typeof winEl.__cleanupSecRet === 'function') {
+          try { winEl.__cleanupSecRet(); } catch {}
+          winEl.__cleanupSecRet = null;
+        }
+      }
+    });
+
     const observer = new MutationObserver(mutations => {
       for (const m of mutations) {
         if (m.type !== 'childList' || !m.addedNodes.length) continue;
         for (const node of m.addedNodes) {
           if (!(node instanceof Element)) continue;
           if (node.id === SECRET_DESKTOP_BTN_ID || node.closest(`#${SECRET_DESKTOP_BTN_ID}`)) continue;
-          if (node.matches?.('#desktop-icons, .desktop-icons, .desktop, [data-app], [data-win], [data-target], button, a, .desktop-icon, .icon-item') ||
-              node.querySelector?.('[data-app], [data-win], [data-target], button, a, .desktop-icon, .icon-item')) {
+          if (node.matches?.('#desktop-icons, .desktop-icons, .desktop, [data-app], [data-win], [data-target], button, a, .desktop-icon, .desk-icon, .icon-item') ||
+              node.querySelector?.('[data-app], [data-win], [data-target], button, a, .desktop-icon, .desk-icon, .icon-item')) {
             scheduleSecRetIconSync();
             return;
           }
