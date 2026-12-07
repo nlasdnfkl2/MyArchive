@@ -5,7 +5,7 @@
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
 window.__MOD_VERSIONS.gamepack = typeof APP_BUILD_VERSION !== 'undefined'
   ? APP_BUILD_VERSION
-  : 'v2026.11.26-gamepack-shell';
+  : 'v2026.12.07-gamepack-shell';
 
 window.GamePackModules = window.GamePackModules || {};
 
@@ -120,7 +120,7 @@ function applyGamePackResponsiveStyle() {
     }
     #gamepack-body .gp-tab-bar .pill-btn {
       flex: 1 1 auto;
-      min-width: 110px;
+      min-width: 104px;
       text-align: center;
       box-sizing: border-box;
     }
@@ -143,11 +143,31 @@ function applyGamePackResponsiveStyle() {
       gap: 5px;
     }
     .gp-sol-top-grid {
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .gp-sol-tab-grid {
       align-items: start;
-      min-height: 210px;
+      min-height: 220px;
+    }
+    .gp-sol-facedown {
+      height: 15px;
+      background: repeating-linear-gradient(
+        45deg,
+        #000080,
+        #000080 3px,
+        #1e40af 3px,
+        #1e40af 6px
+      );
+      border: 1.5px solid #111;
+      border-radius: 2px;
+      box-sizing: border-box;
+    }
+    .gp-sol-facedown + .gp-sol-facedown,
+    .gp-sol-facedown + .gp-sol-card {
+      margin-top: -5px;
+    }
+    .gp-sol-card + .gp-sol-card {
+      margin-top: -12px;
     }
     .gp-mine-grid {
       display: grid;
@@ -171,11 +191,11 @@ function applyGamePackResponsiveStyle() {
     }
     .gp-yut-board {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 4px;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 3px;
       background: #b99b62;
       border: 2.5px solid #111111;
-      padding: 6px;
+      padding: 5px;
       margin-bottom: 10px;
       box-shadow: inset 0 0 0 2px #e6d2a2;
     }
@@ -202,20 +222,20 @@ function applyGamePackResponsiveStyle() {
     }
     @media (max-width: 768px) {
       #gamepack-body .gp-tab-bar .pill-btn {
-        flex: 1 1 calc(50% - 6px);
+        flex: 1 1 calc(33.33% - 6px);
         min-width: 0;
-        font-size: 0.76rem;
-        padding: 6px 8px;
+        font-size: 0.74rem;
+        padding: 6px 6px;
       }
       .gp-yut-footer-grid {
         grid-template-columns: minmax(0, 1fr) !important;
       }
       .gp-yut-board {
-        gap: 3px;
-        padding: 4px;
+        gap: 2px;
+        padding: 3px;
       }
       .yut-board-cell {
-        min-height: 46px !important;
+        min-height: 44px !important;
         padding: 2px !important;
       }
     }
@@ -230,9 +250,12 @@ function applyGamePackResponsiveStyle() {
         font-size: 0.72rem !important;
       }
       .gp-sol-card {
-        height: 28px !important;
+        height: 32px !important;
         font-size: 0.72rem !important;
-        padding: 0 3px !important;
+        padding: 2px 3px !important;
+      }
+      .gp-sol-card + .gp-sol-card {
+        margin-top: -10px;
       }
       .gp-mine-grid {
         grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
@@ -260,6 +283,17 @@ function safePlayGameTone(type) {
   }
 }
 
+function safeGameEsc(str) {
+  if (typeof esc === 'function') return esc(str);
+  return String(str ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[c]));
+}
+
 function getGameArchivePool() {
   if (typeof getMyVisibleArchiveItems === 'function') {
     return getMyVisibleArchiveItems();
@@ -282,7 +316,8 @@ const GAME_TABS = [
   { id: 'solitaire', label: '카드 솔리테어 95' },
   { id: 'mine', label: '지뢰찾기 95 (8x8)' },
   { id: 'yut', label: '레트로 윷놀이 vs AI' },
-  { id: 'hilo', label: '작품 별점 하이로우' }
+  { id: 'hilo', label: '작품 별점 하이로우' },
+  { id: 'secret', label: 'SEC-RET 회귀방어' }
 ];
 
 function launchActiveGame(tabId) {
@@ -298,11 +333,11 @@ function launchActiveGame(tabId) {
       icons: GAMEPACK_PIXEL_ICONS,
       playTone: safePlayGameTone,
       getArchivePool: getGameArchivePool,
-      esc: typeof esc === 'function' ? esc : (s => String(s ?? '')),
+      esc: safeGameEsc,
       setCleanup: setGameCleanup
     });
   } else {
-    stage.innerHTML = `<div style="padding:20px;text-align:center;font-weight:800;">모듈(${esc(tabId)})이 로드되지 않았습니다.</div>`;
+    stage.innerHTML = `<div style="padding:20px;text-align:center;font-weight:800;">모듈(${safeGameEsc(tabId)})이 로드되지 않았습니다.</div>`;
   }
 }
 
