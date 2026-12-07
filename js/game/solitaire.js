@@ -1,5 +1,5 @@
 // ============================================================
-// GAMEPACK MODULE — 클론다이크 솔리테어 95
+// GAMEPACK MODULE — 클론다이크 솔리테어 95 (카드 겹침 & 이동 힌트)
 // ============================================================
 
 window.GamePackModules = window.GamePackModules || {};
@@ -23,6 +23,7 @@ window.GamePackModules.solitaire = {
           color: s.color,
           isRed: s.isRed,
           rank: r,
+          rankText: RANK_LABELS[r],
           label: `${s.symbol}${RANK_LABELS[r]}`,
           faceUp: false
         });
@@ -58,6 +59,18 @@ window.GamePackModules.solitaire = {
       });
     };
 
+    const getSelectedCard = () => {
+      if (!selected) return null;
+      if (selected.zone === 'waste') {
+        return waste.length > 0 ? waste[waste.length - 1] : null;
+      }
+      if (selected.zone === 'tableau') {
+        const pile = tableau[selected.col];
+        return pile && pile[selected.idx] ? pile[selected.idx] : null;
+      }
+      return null;
+    };
+
     const canMoveToFoundation = (card) => {
       if (!card) return false;
       const fPile = foundations[card.suit];
@@ -65,6 +78,7 @@ window.GamePackModules.solitaire = {
     };
 
     const canMoveToTableau = (card, targetCol) => {
+      if (!card) return false;
       const destPile = tableau[targetCol];
       if (destPile.length === 0) return card.rank === 13;
       const topCard = destPile[destPile.length - 1];
@@ -113,6 +127,11 @@ window.GamePackModules.solitaire = {
       const isWon = checkSolitaireWin();
       const animKey = lastActionKey;
       lastActionKey = '';
+      const activeCard = getSelectedCard();
+      const canSingleFoundation = activeCard && (
+        selected.zone === 'waste' ||
+        (selected.zone === 'tableau' && selected.idx === tableau[selected.col].length - 1)
+      );
 
       stage.innerHTML = `
         <div class="box-head">
@@ -139,32 +158,41 @@ window.GamePackModules.solitaire = {
               const pile = foundations[s.key];
               const top = pile[pile.length - 1];
               const fAnim = animKey === `f:${s.key}` ? 'gp-anim-pop' : '';
-              return `<button type="button" class="sol-found ${fAnim}" data-suit="${s.key}" style="height:56px;min-width:0;border:2px solid #111;background:${top ? '#ffffff' : 'rgba(255,255,255,0.15)'};color:${top ? top.color : '#ffd83b'};font-weight:900;font-size:0.86rem;cursor:pointer;">
+              const isHinted = canSingleFoundation && activeCard.suit === s.key && canMoveToFoundation(activeCard);
+              return `<button type="button" class="sol-found ${fAnim}" data-suit="${s.key}" style="height:56px;min-width:0;border:2px solid ${isHinted ? '#39ff14' : '#111'};box-shadow:${isHinted ? '0 0 0 2px #39ff14' : 'none'};background:${top ? '#ffffff' : 'rgba(255,255,255,0.15)'};color:${top ? top.color : '#ffd83b'};font-weight:900;font-size:0.86rem;cursor:pointer;">
                 ${top ? esc(top.label) : `${s.symbol} A`}
               </button>`;
             }).join('')}
           </div>
 
           <div class="gp-sol-tab-grid">
-            ${tableau.map((pile, colIdx) => `
-              <div class="sol-col" data-col="${colIdx}" style="min-height:185px;min-width:0;border:1.5px dashed rgba(255,255,255,0.35);padding:2px;display:flex;flex-direction:column;gap:3px;box-sizing:border-box;">
-                ${pile.length === 0 ? `<div style="height:44px;display:flex;align-items:center;justify-content:center;font-size:0.7rem;color:rgba(255,255,255,0.5);">[K]</div>` : ''}
+            ${tableau.map((pile, colIdx) => {
+              const isColHinted = activeCard && !(selected && selected.zone === 'tableau' && selected.col === colIdx) && canMoveToTableau(activeCard, colIdx);
+              return `
+              <div class="sol-col" data-col="${colIdx}" style="min-height:210px;min-width:0;border:${isColHinted ? '2px solid #39ff14' : '1.5px dashed rgba(255,255,255,0.35)'};background:${isColHinted ? 'rgba(57,255,20,0.08)' : 'transparent'};padding:2px;display:flex;flex-direction:column;box-sizing:border-box;">
+                ${pile.length === 0 ? `<div style="height:46px;display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:900;color:${isColHinted ? '#39ff14' : 'rgba(255,255,255,0.5)'};">[K]</div>` : ''}
                 ${pile.map((card, cIdx) => {
                   const isSel = selected && selected.zone === 'tableau' && selected.col === colIdx && cIdx >= selected.idx;
                   const isLanded = animKey === `t:${colIdx}:${cIdx}`;
+                  const isTopCard = cIdx === pile.length - 1;
                   if (!card.faceUp) {
-                    return `<div style="height:20px;background:#000080;border:1.5px solid #111;"></div>`;
+                    return `<div class="gp-sol-facedown"></div>`;
                   }
-                  return `<button type="button" class="sol-card gp-sol-card ${isLanded ? 'gp-anim-pop' : ''}" data-col="${colIdx}" data-cidx="${cIdx}" style="height:34px;min-width:0;border:2px solid ${isSel ? '#ffd83b' : '#111'};background:${isSel ? '#fff6bf' : '#ffffff'};color:${card.color};font-weight:900;font-size:0.82rem;text-align:left;padding:0 4px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:${isSel ? 'translateY(-2px)' : 'none'};">
-                    ${esc(card.label)}
+                  return `<button type="button" class="sol-card gp-sol-card ${isLanded ? 'gp-anim-pop' : ''}" data-col="${colIdx}" data-cidx="${cIdx}" style="height:${isTopCard ? '44px' : '34px'};min-width:0;border:2px solid ${isSel ? '#ffd83b' : '#111'};border-radius:2px;background:${isSel ? '#fff6bf' : '#ffffff'};color:${card.color};font-weight:900;font-size:0.8rem;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;padding:2px 4px;cursor:pointer;box-shadow:0 1px 0 rgba(0,0,0,0.35);transform:${isSel ? 'translateY(-2px)' : 'none'};position:relative;z-index:${cIdx + 1};">
+                    <span style="display:flex;justify-content:space-between;align-items:center;line-height:1;">
+                      <span>${esc(card.label)}</span>
+                      <span style="font-size:0.66rem;opacity:0.75;">${esc(card.symbol)}</span>
+                    </span>
+                    ${isTopCard ? `<span style="align-self:flex-end;font-size:0.78rem;line-height:1;opacity:0.85;">${esc(card.symbol)}</span>` : ''}
                   </button>`;
                 }).join('')}
               </div>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
         </div>
         <div style="margin-top:6px;font-size:0.74rem;font-weight:800;color:#444;">
-          조작법: 카드를 한 번 클릭하여 선택한 뒤 이동할 열 또는 상단 완성집을 클릭하십시오. (선택된 맨 위 카드를 다시 클릭하면 완성집으로 자동 이동)
+          조작법: 카드를 클릭해 선택하면 이동 가능한 열·완성집 테두리가 초록색으로 표시됩니다. 선택된 맨 위 카드를 다시 클릭하면 완성집으로 자동 이동합니다.
         </div>
       `;
 
