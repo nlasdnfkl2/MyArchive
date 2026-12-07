@@ -1,5 +1,5 @@
 // ============================================================
-// GAMEPACK MODULE — 레트로 윷놀이 95 vs AI
+// GAMEPACK MODULE — 레트로 윷놀이 95 vs AI (7x7 정합 보드)
 // ============================================================
 
 window.GamePackModules = window.GamePackModules || {};
@@ -8,25 +8,25 @@ window.GamePackModules.yut = {
   render({ stage, icons, playTone, esc, setCleanup }) {
     const NODE_META = {
       0: { label: '출발 대기', short: '대기', kind: 'start' },
-      1: { label: '1칸(우)', short: '1', kind: 'outer' },
+      1: { label: '1칸(우하)', short: '1', kind: 'outer' },
       2: { label: '2칸(우)', short: '2', kind: 'outer' },
       3: { label: '3칸(우)', short: '3', kind: 'outer' },
-      4: { label: '4칸(우)', short: '4', kind: 'outer' },
+      4: { label: '4칸(우상전)', short: '4', kind: 'outer' },
       5: { label: '우상 모서리★', short: '5★', kind: 'corner' },
       6: { label: '6칸(상)', short: '6', kind: 'outer' },
       7: { label: '7칸(상)', short: '7', kind: 'outer' },
       8: { label: '8칸(상)', short: '8', kind: 'outer' },
-      9: { label: '9칸(상)', short: '9', kind: 'outer' },
+      9: { label: '9칸(좌상전)', short: '9', kind: 'outer' },
       10: { label: '좌상 모서리★', short: '10★', kind: 'corner' },
       11: { label: '11칸(좌)', short: '11', kind: 'outer' },
       12: { label: '12칸(좌)', short: '12', kind: 'outer' },
       13: { label: '13칸(좌)', short: '13', kind: 'outer' },
-      14: { label: '14칸(좌)', short: '14', kind: 'outer' },
+      14: { label: '14칸(좌하전)', short: '14', kind: 'outer' },
       15: { label: '좌하 모서리', short: '15', kind: 'corner' },
       16: { label: '16칸(하)', short: '16', kind: 'outer' },
       17: { label: '17칸(하)', short: '17', kind: 'outer' },
       18: { label: '18칸(하)', short: '18', kind: 'outer' },
-      19: { label: '19칸(하)', short: '19', kind: 'outer' },
+      19: { label: '19칸(골인전)', short: '19', kind: 'outer' },
       20: { label: '출발·골인점', short: '출/골', kind: 'goal' },
       21: { label: '우상 지름길1', short: '우지1', kind: 'diag' },
       22: { label: '우상 지름길2', short: '우지2', kind: 'diag' },
@@ -40,12 +40,19 @@ window.GamePackModules.yut = {
       GOAL: { label: '완주(GOAL)', short: '완주', kind: 'goal' }
     };
 
+    // 7x7 기하 정합 보드:
+    // - 네 모서리: (0,6)=5★, (0,0)=10★, (6,0)=15, (6,6)=20(출/골)
+    // - 중앙 방: (3,3)=23★
+    // - 우상→좌하 대각선: 5 -> 21 -> 22 -> 23 -> 24 -> 25 -> 15
+    // - 좌상→골인 대각선: 10 -> 26 -> 27 -> 23 -> 28 -> 29 -> 20
     const BOARD_GRID_LAYOUT = [
-      [8, 7, 6, 5, 4],
-      [9, 27, null, 21, 3],
-      [10, 26, 23, 22, 2],
-      [11, 24, null, 28, 1],
-      [12, 13, 14, 15, 20]
+      [10, 9, 8, null, 7, 6, 5],
+      [11, 26, null, null, null, 21, 4],
+      [12, null, 27, null, 22, null, 3],
+      [null, null, null, 23, null, null, null],
+      [13, null, 24, null, 28, null, 2],
+      [14, 25, null, null, null, 29, 1],
+      [15, 16, 17, null, 18, 19, 20]
     ];
 
     const YUT_OUTCOMES = [
@@ -113,7 +120,7 @@ window.GamePackModules.yut = {
           return diagPath[Math.min(diagPath.length - 1, steps)];
         }
         if (cur === 10 && useShortcut) {
-          const diagPath = [10, 26, 27, 23, 24, 25, 15, 16, 17, 18, 19, 20, 'GOAL'];
+          const diagPath = [10, 26, 27, 23, 28, 29, 20, 'GOAL'];
           return diagPath[Math.min(diagPath.length - 1, steps)];
         }
         const nextOuter = cur + steps;
@@ -129,7 +136,7 @@ window.GamePackModules.yut = {
 
       if (cur === 23) {
         if (useShortcut) {
-          const goalPath = [23, 28, 29, 'GOAL'];
+          const goalPath = [23, 28, 29, 20, 'GOAL'];
           return goalPath[Math.min(goalPath.length - 1, steps)];
         }
         const leftDownPath = [23, 24, 25, 15, 16, 17, 18, 19, 20, 'GOAL'];
@@ -145,13 +152,13 @@ window.GamePackModules.yut = {
 
       if (cur === 26 || cur === 27) {
         const path = cur === 26
-          ? [26, 27, 23, 24, 25, 15, 16, 17, 18, 19, 20, 'GOAL']
-          : [27, 23, 24, 25, 15, 16, 17, 18, 19, 20, 'GOAL'];
+          ? [26, 27, 23, 28, 29, 20, 'GOAL']
+          : [27, 23, 28, 29, 20, 'GOAL'];
         return path[Math.min(path.length - 1, steps)];
       }
 
       if (cur === 28 || cur === 29) {
-        const path = cur === 28 ? [28, 29, 'GOAL'] : [29, 'GOAL'];
+        const path = cur === 28 ? [28, 29, 20, 'GOAL'] : [29, 20, 'GOAL'];
         return path[Math.min(path.length - 1, steps)];
       }
 
@@ -260,12 +267,12 @@ window.GamePackModules.yut = {
         for (const useSc of options) {
           const dest = computeDestination('ai', idx, steps, useSc);
           let score = 0;
-          if (dest === 'GOAL') score += 150;
+          if (dest === 'GOAL') score += 160;
           else if (typeof dest === 'number') {
             score += dest * 2;
-            if (enemyArr.some(ep => ep === dest)) score += 110;
+            if (enemyArr.some(ep => ep === dest)) score += 115;
             if (tokens.ai.some((ap, ai) => ai !== idx && ap === dest)) score += 45;
-            if (useSc) score += 25;
+            if (useSc) score += 30;
           }
           candidates.push({ idx, useSc, score });
         }
@@ -317,6 +324,8 @@ window.GamePackModules.yut = {
 
       const pGoal = tokens.player.filter(p => p === 'GOAL').length;
       const aiGoal = tokens.ai.filter(p => p === 'GOAL').length;
+      const pWaiting = tokens.player.map((p, i) => (p === 0 ? `P${i + 1}` : null)).filter(Boolean);
+      const aiWaiting = tokens.ai.map((p, i) => (p === 0 ? `A${i + 1}` : null)).filter(Boolean);
       const canPlayerMove = Boolean(!winner && turn === 'player' && pendingThrow);
 
       const curPos = tokens.player[activeTokenIdx];
@@ -340,10 +349,11 @@ window.GamePackModules.yut = {
         return '';
       };
 
-      const renderBoardCell = (nodeId) => {
+      const renderBoardCell = (nodeId, rIdx, cIdx) => {
         if (nodeId === null) {
-          return `<div style="min-height:54px;border:1px dashed rgba(90,65,30,0.22);background:rgba(255,248,225,0.22);display:flex;align-items:center;justify-content:center;">
-            <span style="width:6px;height:6px;background:rgba(110,80,40,0.18);display:inline-block;"></span>
+          const isOuterEdgeSpacer = rIdx === 0 || rIdx === 6 || cIdx === 0 || cIdx === 6;
+          return `<div style="min-height:46px;border:${isOuterEdgeSpacer ? '1px dashed rgba(90,65,30,0.35)' : '1px solid rgba(90,65,30,0.12)'};background:${isOuterEdgeSpacer ? 'rgba(255,248,225,0.45)' : 'rgba(255,248,225,0.16)'};display:flex;align-items:center;justify-content:center;">
+            <span style="width:4px;height:4px;background:rgba(110,80,40,0.28);display:inline-block;"></span>
           </div>`;
         }
 
@@ -373,18 +383,18 @@ window.GamePackModules.yut = {
             class="yut-board-cell ${isTarget ? 'gp-yut-target' : ''} ${isJustMoved ? 'gp-anim-pop' : ''}"
             data-node="${nodeId}"
             data-sc="${isShortcutTarget && !isNormalTarget ? '1' : '0'}"
-            style="min-height:56px;min-width:0;width:100%;border:${isTarget ? '2.5px solid #d63031' : '1.5px solid #111'};background:${bg};padding:3px;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;cursor:${isTarget ? 'pointer' : 'default'};text-align:left;position:relative;box-sizing:border-box;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:2px;min-width:0;">
-              <span style="display:inline-flex;align-items:center;gap:2px;font-size:0.66rem;font-weight:900;color:#111;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            style="min-height:48px;min-width:0;width:100%;border:${isTarget ? '2.5px solid #d63031' : '1.5px solid #111'};background:${bg};padding:2px 3px;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;cursor:${isTarget ? 'pointer' : 'default'};text-align:left;position:relative;box-sizing:border-box;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:1px;min-width:0;">
+              <span style="display:inline-flex;align-items:center;gap:2px;font-size:0.62rem;font-weight:900;color:#111;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                 ${renderNodeGraphic(nodeId, meta.kind)}
                 <span>${esc(meta.short)}</span>
               </span>
-              ${targetHint ? `<span style="background:#d63031;color:#fff;font-size:0.6rem;font-weight:900;padding:0 3px;border:1px solid #111;flex-shrink:0;">${esc(targetHint)}</span>` : ''}
+              ${targetHint ? `<span style="background:#d63031;color:#fff;font-size:0.56rem;font-weight:900;padding:0 2px;border:1px solid #111;flex-shrink:0;">${esc(targetHint)}</span>` : ''}
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:2px;min-height:18px;align-items:center;">
-              ${pHere.length ? `<span style="display:inline-flex;align-items:center;gap:2px;background:#000080;color:#fff;font-size:0.64rem;font-weight:900;padding:1px 4px;border:1px solid #111;">${icons.tokenPlayer}${pHere.join('+')}</span>` : ''}
-              ${aiHere.length ? `<span style="display:inline-flex;align-items:center;gap:2px;background:#d63031;color:#fff;font-size:0.64rem;font-weight:900;padding:1px 4px;border:1px solid #111;">${icons.tokenAi}${aiHere.join('+')}</span>` : ''}
-              ${!pHere.length && !aiHere.length && isTarget ? `<span style="font-size:0.62rem;font-weight:900;color:#005a16;">도착점</span>` : ''}
+            <div style="display:flex;flex-wrap:wrap;gap:2px;min-height:16px;align-items:center;">
+              ${pHere.length ? `<span style="display:inline-flex;align-items:center;gap:1px;background:#000080;color:#fff;font-size:0.6rem;font-weight:900;padding:1px 3px;border:1px solid #111;">${icons.tokenPlayer}${pHere.join('+')}</span>` : ''}
+              ${aiHere.length ? `<span style="display:inline-flex;align-items:center;gap:1px;background:#d63031;color:#fff;font-size:0.6rem;font-weight:900;padding:1px 3px;border:1px solid #111;">${icons.tokenAi}${aiHere.join('+')}</span>` : ''}
+              ${!pHere.length && !aiHere.length && isTarget ? `<span style="font-size:0.58rem;font-weight:900;color:#005a16;">도착</span>` : ''}
             </div>
           </button>
         `;
@@ -401,8 +411,8 @@ window.GamePackModules.yut = {
         </div>
 
         <div style="background:#efe4c4;border:2px solid #111;padding:8px;color:#111;box-sizing:border-box;">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:2px solid #111;padding:8px;margin-bottom:8px;">
-            <div style="font-size:0.8rem;font-weight:900;min-width:0;flex:1;">${esc(statusMsg)}</div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:2px solid #111;padding:7px 8px;margin-bottom:8px;">
+            <div style="font-size:0.79rem;font-weight:900;min-width:0;flex:1;">${esc(statusMsg)}</div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span class="tag-mini">${esc(lastThrowLabel)}</span>
               ${!winner && turn === 'player' && !pendingThrow
@@ -411,18 +421,26 @@ window.GamePackModules.yut = {
             </div>
           </div>
 
-          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;background:#decb9c;border:2px solid #111;padding:6px;margin-bottom:8px;">
-            ${sticks.map((isFlat, i) => `
-              <div class="${shouldToss ? 'gp-anim-toss' : ''}" style="width:36px;height:52px;border:2px solid #111;background:${isFlat ? '#fff9e0' : '#c69563'};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px 0;font-size:0.68rem;font-weight:900;box-shadow:2px 2px 0 rgba(0,0,0,0.22);">
-                <span>${i + 1}</span>
-                <span>${isFlat ? '배' : '등'}</span>
-                <span>${isFlat ? '■' : '●'}</span>
-              </div>
-            `).join('')}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#decb9c;border:2px solid #111;padding:6px 8px;margin-bottom:8px;">
+            <div style="font-size:0.72rem;font-weight:900;color:#000080;">
+              출발 대기(P): ${pWaiting.length ? esc(pWaiting.join(', ')) : '없음'}
+            </div>
+            <div style="display:flex;justify-content:center;gap:7px;">
+              ${sticks.map((isFlat, i) => `
+                <div class="${shouldToss ? 'gp-anim-toss' : ''}" style="width:32px;height:46px;border:2px solid #111;background:${isFlat ? '#fff9e0' : '#c69563'};display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:2px 0;font-size:0.65rem;font-weight:900;box-shadow:2px 2px 0 rgba(0,0,0,0.22);">
+                  <span>${i + 1}</span>
+                  <span>${isFlat ? '배' : '등'}</span>
+                  <span>${isFlat ? '■' : '●'}</span>
+                </div>
+              `).join('')}
+            </div>
+            <div style="font-size:0.72rem;font-weight:900;color:#d63031;">
+              출발 대기(AI): ${aiWaiting.length ? esc(aiWaiting.join(', ')) : '없음'}
+            </div>
           </div>
 
           <div class="gp-yut-board">
-            ${BOARD_GRID_LAYOUT.map(row => row.map(renderBoardCell).join('')).join('')}
+            ${BOARD_GRID_LAYOUT.map((row, rIdx) => row.map((nodeId, cIdx) => renderBoardCell(nodeId, rIdx, cIdx)).join('')).join('')}
           </div>
 
           <div class="gp-yut-footer-grid">
@@ -476,7 +494,7 @@ window.GamePackModules.yut = {
                 }).join('')}
               </div>
               <div style="margin-top:8px;font-size:0.68rem;color:#555;font-weight:700;line-height:1.35;">
-                · 대기(0) 말은 윷판 밖 대기 상태입니다.<br/>
+                · 모서리(5★, 10★)와 중앙(23★)에서 지름길 진입 가능.<br/>
                 · 상대 칸에 가면 말을 잡고 한 번 더 던집니다.
               </div>
             </div>
