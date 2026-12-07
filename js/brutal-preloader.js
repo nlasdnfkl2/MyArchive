@@ -4,7 +4,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.brutalPreloader = 'v2026.11.30-rewind-to-3d-forward-fixed';
+  window.__MOD_VERSIONS.brutalPreloader = 'v2026.12.07-rewind-skip-esc-fixed';
 
   const TARGET_AVG_MS = 3500, HOLD_MS = 1000, WAIT_SETUP_KEY = 'myarchive95_setup_v1';
   const LOADER_ID = 'brutal-js-preloader', STYLE_ID = 'brutal-js-preloader-style';
@@ -42,7 +42,7 @@
   let lastKey = '', bannerShown = false, powerOffQueued = false, done = false, started = false;
   let plannedMs = null, estimatedBootMs = TARGET_AVG_MS + HOLD_MS;
   let rewindCtl = null, forwardCtl = null, currentRatio = 0;
-  let loaderSequenceStarted = false, tapeGateDismissed = false;
+  let loaderSequenceStarted = false, tapeGateDismissed = false, skippedPreload = false;
 
   let cachedRawBytes = null;
   let audioLoadPromise = null;
@@ -362,8 +362,8 @@
     return Math.max(0.5, Math.min(1.5, rate));
   }
 
-  // [프리로더 전용] test.txt 음원을 역방향으로 재생
   function startRewindAudio(opts = {}) {
+    if (skippedPreload || done || window.__BRUTAL_PRELOAD_DONE === true) return null;
     stopForwardAudio();
     const skipInitialClick = Boolean(opts && opts.skipInitialClick);
     window.__PRELOAD_REWIND_ACTIVE = true;
@@ -376,7 +376,7 @@
     let ctx = null, src = null, filter = null, gain = null, stopped = false, rafAccel = 0, unlockBound = null, triggerSeq = 0;
 
     const beginTapeRewind = () => {
-      if (stopped || !ctx || src) return;
+      if (stopped || skippedPreload || !ctx || src) return;
       const seq = ++triggerSeq;
       window.__PRELOAD_REWIND_ACTIVE = true;
       const clickAt = ctx.currentTime;
@@ -385,7 +385,7 @@
       }
 
       loadTestTxtForwardBuffer(ctx).then((fwdBuf) => {
-        if (stopped || seq !== triggerSeq || !ctx || src) return;
+        if (stopped || skippedPreload || seq !== triggerSeq || !ctx || src) return;
         const revBuf = buildReversedBufferFromForward(ctx, fwdBuf);
         const rewindStart = skipInitialClick
           ? Math.max(ctx.currentTime + 0.01, clickAt)
@@ -469,8 +469,8 @@
     return rewindCtl;
   }
 
-  // [3D CRT 화면 돌아가는 애니메이션 진입 시] 순방향 재생 시작
   function startForwardMusicFor3dAnimation() {
+    if (window.__BOOT_SKIP_TO_DESKTOP === true) return null;
     stopRewindAudio();
     window.__PRELOAD_REWIND_ACTIVE = true;
     if (forwardCtl || !isSoundAllowed()) return forwardCtl;
@@ -478,10 +478,10 @@
     let ctx = null, src = null, filter = null, gain = null, stopped = false, seq = 0;
 
     const beginForward = () => {
-      if (stopped || !ctx || src) return;
+      if (stopped || window.__BOOT_SKIP_TO_DESKTOP === true || !ctx || src) return;
       const mySeq = ++seq;
       loadTestTxtForwardBuffer(ctx).then((fwdBuf) => {
-        if (stopped || mySeq !== seq || !ctx || src) return;
+        if (stopped || window.__BOOT_SKIP_TO_DESKTOP === true || mySeq !== seq || !ctx || src) return;
         const t0 = Math.max(ctx.currentTime + 0.01, ctx.currentTime);
 
         src = ctx.createBufferSource();
@@ -543,6 +543,30 @@
 
   window.__startForwardMusicFor3dAnimation = startForwardMusicFor3dAnimation;
 
+  function skipPreloaderImmediate() {
+    if (skippedPreload && done) return;
+    skippedPreload = true;
+    done = true;
+    powerOffQueued = true;
+    tapeGateDismissed = true;
+    loaderSequenceStarted = true;
+    window.__BRUTAL_PRELOAD_DONE = true;
+    window.mountPreClickStartScreen = function () {};
+    stopAllPreloadAndBootAudio();
+
+    try { document.getElementById(TAPE_GATE_ID)?.remove(); } catch {}
+    try { document.getElementById(LOADER_ID)?.remove(); } catch {}
+    try { document.getElementById('retro-3d-crt-stage')?.remove(); } catch {}
+
+    if (typeof window.__skipBootFrontEndToLogin === 'function') {
+      window.__skipBootFrontEndToLogin();
+    } else if (typeof window.__startBootAfterPreloadConfirmed === 'function') {
+      window.__startBootAfterPreloadConfirmed();
+    }
+  }
+
+  window.__skipBrutalPreloaderNow = skipPreloaderImmediate;
+
   function getShuffledEntries() {
     const arr = FILE_WEIGHTS.slice();
     for (let i = arr.length - 1; i > 0; i--) {
@@ -589,7 +613,11 @@
       .brutal-loader-card{position:relative;width:100%;max-width:580px;background:#fff;border:4px solid #111;box-shadow:10px 10px 0 #111;padding:22px;box-sizing:border-box}
       .brutal-loader-card.is-punching{animation:cardShakePunch .24s cubic-bezier(.22,1,.36,1)}
       .brutal-loader-card.is-complete{background:#e9ffe8}
-      .brutal-loader-top{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:3px solid #111;padding-bottom:12px;margin-bottom:16px}
+      .brutal-loader-top{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:3px solid #111;padding-bottom:12px;margin-bottom:16px;flex-wrap:wrap}
+      .brutal-loader-top-right{display:inline-flex;align-items:center;gap:6px}
+      .brutal-skip-btn{background:#ffe600;color:#111;border:3px solid #111;box-shadow:3px 3px 0 #111;padding:3px 9px;font-size:11px;font-weight:900;letter-spacing:.04em;cursor:pointer;font-family:inherit;line-height:1.2}
+      .brutal-skip-btn:hover{background:#ff2a6d;color:#fff}
+      .brutal-skip-btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
       .brutal-loader-badge{background:#ff2a6d;color:#fff;border:3px solid #111;box-shadow:3px 3px 0 #111;padding:4px 10px;font-size:12px;font-weight:900;letter-spacing:.05em}
       .brutal-loader-badge.is-complete{background:#111;color:#39ff14}
       .brutal-loader-pct{background:#05d9e8;color:#111;border:3px solid #111;box-shadow:3px 3px 0 #111;padding:3px 10px;font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
@@ -612,8 +640,10 @@
       .brutal-file-item.is-done{background:#111;color:#fff;font-weight:800}
 
       /* 레트로 3D 테이프 옆면(라벨 스티커) 게이트 */
-      #${TAPE_GATE_ID}{position:fixed;inset:0;z-index:2147483645;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(17,17,17,.36);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);opacity:1;transition:opacity ${TAPE_FADE_MS}ms cubic-bezier(.22,1,.36,1),backdrop-filter ${TAPE_FADE_MS}ms ease,-webkit-backdrop-filter ${TAPE_FADE_MS}ms ease;box-sizing:border-box}
+      #${TAPE_GATE_ID}{position:fixed;inset:0;z-index:2147483645;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:rgba(17,17,17,.36);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);opacity:1;transition:opacity ${TAPE_FADE_MS}ms cubic-bezier(.22,1,.36,1),backdrop-filter ${TAPE_FADE_MS}ms ease,-webkit-backdrop-filter ${TAPE_FADE_MS}ms ease;box-sizing:border-box}
       #${TAPE_GATE_ID}.is-fading{opacity:0;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);pointer-events:none}
+      .retro-tape-gate-skip{background:#fff;color:#111;border:2.5px solid #111;box-shadow:3px 3px 0 #111;padding:6px 12px;font-size:11px;font-weight:900;letter-spacing:.05em;cursor:pointer;font-family:var(--font-mono,'Consolas','Courier New',monospace)}
+      .retro-tape-gate-skip:hover{background:#ffe600}
       .retro-tape-spine-btn{position:relative;display:block;width:min(450px,92vw);padding:0;border:0;background:transparent;cursor:pointer;outline:none;transform-style:preserve-3d;animation:tapeSpineFloat 3.2s ease-in-out infinite;transition:transform .22s cubic-bezier(.22,1,.36,1),opacity ${TAPE_FADE_MS}ms ease}
       .retro-tape-spine-btn:hover{animation-play-state:paused;transform:perspective(960px) rotateX(5deg) rotateY(-6deg) rotateZ(0deg) translateY(-4px) scale(1.02)}
       .retro-tape-spine-btn:active,.retro-tape-spine-btn.is-clicked{animation-play-state:paused;transform:perspective(960px) rotateX(10deg) rotateY(-12deg) rotateZ(-1.4deg) translate(4px,6px) scale(.97)}
@@ -640,6 +670,7 @@
   };
 
   function mount(files) {
+    if (skippedPreload || done) return;
     injectStyle();
     const parent = document.body || document.documentElement;
     if (!parent) return;
@@ -660,7 +691,10 @@
         <div class="brutal-loader-card" id="brutal-loader-card">
           <div class="brutal-loader-top">
             <span class="brutal-loader-badge" id="brutal-loader-badge">WIN95 MODULE LOADER</span>
-            <span class="brutal-loader-pct" id="brutal-loader-pct">0%</span>
+            <div class="brutal-loader-top-right">
+              <button type="button" class="brutal-skip-btn" id="brutal-skip-all-btn" title="부팅 앞부분 일괄 스킵 (Esc)">SKIP &gt;&gt;</button>
+              <span class="brutal-loader-pct" id="brutal-loader-pct">0%</span>
+            </div>
           </div>
           <h1 class="brutal-loader-title" id="brutal-loader-title">WIN95 SYSTEM MODULES LOADING</h1>
           <div class="brutal-bar-stage">
@@ -676,21 +710,25 @@
       <div class="brutal-ticker-strip" aria-hidden="true"><div class="brutal-ticker-track" style="animation-direction:reverse">${buildTicker(files)}</div></div>
     `;
     parent.appendChild(el);
+    el.querySelector('#brutal-skip-all-btn')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      skipPreloaderImmediate();
+    });
   }
 
   function startLoaderSequenceIfReady() {
-    if (loaderSequenceStarted || !tapeGateDismissed) return;
+    if (skippedPreload || done || loaderSequenceStarted || !tapeGateDismissed) return;
     loaderSequenceStarted = true;
     const loaderEl = document.getElementById(LOADER_ID);
     loaderEl?.classList.remove('is-tape-gated');
 
-    // 프리로더 구간 동안 역방향 재생 시작
     startRewindAudio({ skipInitialClick: true });
 
     if (!started) {
       started = true;
       let stepsDone = false, ready = document.readyState !== 'loading';
-      const tryFinish = () => { if (stepsDone && ready && !powerOffQueued && !done) finishSequence(files); };
+      const tryFinish = () => { if (!skippedPreload && stepsDone && ready && !powerOffQueued && !done) finishSequence(files); };
       if (!ready) {
         document.addEventListener('DOMContentLoaded', () => { ready = true; mount(files); tryFinish(); }, { once: true });
       }
@@ -699,6 +737,7 @@
   }
 
   function mountTapeSpineGate(files) {
+    if (skippedPreload || done) return;
     injectStyle();
     mount(files);
     const parent = document.body || document.documentElement;
@@ -727,12 +766,19 @@
           <span class="retro-tape-screw" aria-hidden="true"></span>
         </span>
       </button>
+      <button type="button" class="retro-tape-gate-skip" id="retro-tape-skip-btn">SKIP &gt;&gt; [ESC]</button>
     `;
+
+    gate.querySelector('#retro-tape-skip-btn')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      skipPreloaderImmediate();
+    }, { once: true });
 
     let triggered = false;
     const onActivate = (ev) => {
       ev?.preventDefault?.();
-      if (triggered) return;
+      if (triggered || skippedPreload) return;
       triggered = true;
       tapeGateDismissed = true;
 
@@ -745,6 +791,7 @@
       triggerInsertClickSound(sharedCtx);
 
       setTimeout(() => {
+        if (skippedPreload) return;
         gate.remove();
         startLoaderSequenceIfReady();
       }, TAPE_FADE_MS);
@@ -764,6 +811,7 @@
   };
 
   function updateProgress(ratio, file, idx, total) {
+    if (skippedPreload || done) return;
     const clamped = Math.max(0, Math.min(1, ratio));
     currentRatio = clamped;
     const pct = Math.round(clamped * 100);
@@ -801,7 +849,7 @@
   }
 
   function showComplete(count) {
-    if (bannerShown) return;
+    if (skippedPreload || bannerShown) return;
     bannerShown = true;
     currentRatio = 1;
     stopRewindAudio();
@@ -825,8 +873,8 @@
     }
   }
 
-  // 프리로더가 완전히 종료된 뒤에만 3D CRT 회전 애니메이션 진입 + 순방향 음악 재생
   function triggerNextScreen() {
+    if (skippedPreload || window.__BOOT_SKIP_TO_DESKTOP === true) return;
     window.__BRUTAL_PRELOAD_DONE = true;
     window.mountPreClickStartScreen = function () {};
     stopRewindAudio();
@@ -842,7 +890,7 @@
   }
 
   function powerOffNow() {
-    if (done) return;
+    if (skippedPreload || done) return;
     done = true;
     stopRewindAudio();
     const el = document.getElementById(LOADER_ID);
@@ -859,7 +907,7 @@
   }
 
   function finishSequence(files) {
-    if (powerOffQueued || done) return;
+    if (skippedPreload || powerOffQueued || done) return;
     powerOffQueued = true;
     const lastLabel = files[files.length - 1] ? formatModuleLabel(files[files.length - 1]) : 'MODULES';
     updateProgress(1, `${lastLabel} — LOADED!`, files.length, files.length);
@@ -874,14 +922,14 @@
     let idx = 0, doneMs = 0;
 
     const step = () => {
-      if (done || powerOffQueued) return;
+      if (skippedPreload || done || powerOffQueued) return;
       mount(files);
       const file = files[idx] || files[total - 1];
       const stepMs = durations[idx] || 120;
       const t0 = performance.now();
 
       const tick = () => {
-        if (done || powerOffQueued) return;
+        if (skippedPreload || done || powerOffQueued) return;
         mount(files);
         const elapsed = Math.max(0, performance.now() - t0);
         const ratio = Math.min(1, (doneMs + Math.min(stepMs, elapsed)) / plannedMs);
@@ -913,9 +961,8 @@
     document.addEventListener('DOMContentLoaded', () => mountTapeSpineGate(files), { once: true });
   }
 
-  // window load에서는 프리로더가 아직 끝나지 않았을 때 조기 finishSequence를 유발하지 않고
-  // DOM/로더가 마운트되어 있는지와 테이프 게이트가 열렸는지만 확인합니다.
   window.addEventListener('load', () => {
+    if (skippedPreload || done) return;
     mount(files);
     if (!tapeGateDismissed) return;
     startLoaderSequenceIfReady();
