@@ -3,7 +3,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.archiveApp = typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v2026.11.17-06';
+window.__MOD_VERSIONS.archiveApp = typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v2026.12.07-01';
 
 // ============================================================
 // 1. 상단 메뉴바 & 바탕화면·시작 메뉴 이벤트 바인딩
@@ -27,12 +27,13 @@ document.getElementById('mnu-open-memo')?.addEventListener('click', openMemoWind
 document.getElementById('mnu-sync-sheet')?.addEventListener('click', () => loadArchiveData(true));
 
 document.getElementById('mnu-export-csv')?.addEventListener('click', () => {
-  if (!archiveItems.length) {
+  const exportSource = getPersonalArchiveItems();
+  if (!exportSource.length) {
     showWin95MessageBox('데이터 백업 오류 — MY-ARCHIVE 95', '내보낼 감상 기록 데이터가 없습니다.', 'boom');
     return;
   }
   const headers = ['ID', '매체', '제목', '제작자', '장르', '평점', '감상일', '한줄평', '원본링크'];
-  const rows = archiveItems.map(i => [
+  const rows = exportSource.map(i => [
     i.id,
     i.category,
     `"${String(i.title || '').replace(/"/g, '""')}"`,
@@ -189,6 +190,12 @@ function refreshAllViews() {
   if (commWin && commWin.classList.contains('open') && typeof renderCommunityBoard === 'function') {
     renderCommunityBoard();
   }
+
+  if (typeof window.checkArchiveAchievements === 'function') {
+    try {
+      window.checkArchiveAchievements(getPersonalArchiveItems());
+    } catch {}
+  }
 }
 
 // ============================================================
@@ -198,6 +205,25 @@ function getMyVisibleArchiveItems() {
   const me = typeof getCurrentUser === 'function' ? getCurrentUser() : { username: '문태양', role: 'owner' };
   if (!me || me.role === 'public' || isAdminUser(me)) return archiveItems;
   return archiveItems.filter(it => (it.owner || '문태양') === me.username);
+}
+
+// 감상 연대기·개인 통계 전용: 관리자 여부와 무관하게 현재 로그인 사용자 본인의 기록만 반환
+function getPersonalArchiveItems() {
+  const me = typeof getCurrentUser === 'function' ? getCurrentUser() : { username: '문태양', role: 'owner' };
+  const myName = String(me?.username || '문태양').trim();
+  const role = String(me?.role || '').trim().toLowerCase();
+
+  if (!me || role === 'public' || myName === '공용') {
+    return archiveItems.filter(it => isPublicArchiveItem(it));
+  }
+  return archiveItems.filter(it => String(it.owner || '문태양').trim() === myName);
+}
+
+function getCategoryRatioClass(category) {
+  if (category === '도서') return 'cat-book';
+  if (category === '음악') return 'cat-music';
+  if (category === '영상') return 'cat-video';
+  return 'cat-etc';
 }
 
 function updateKPIs() {
@@ -320,17 +346,19 @@ function renderArchiveGrid() {
 
   filtered.forEach(item => {
     const catCls = item.category === '음악' ? 'music' : item.category === '영상' ? 'video' : item.category === '기타' ? 'etc' : '';
+    const ratioCls = getCategoryRatioClass(item.category);
     const catIcon = item.category === '도서' ? PIXEL_ICONS.BOOK : item.category === '음악' ? PIXEL_ICONS.MUSIC : item.category === '영상' ? PIXEL_ICONS.MOVIE : PIXEL_ICONS.ETC;
     const stars = '★'.repeat(item.rating) + '☆'.repeat(5 - item.rating);
     const coverSrc = item.coverUrl ? esc(item.coverUrl) : FALLBACK_COVER;
     const ownerLabel = isPublicArchiveItem(item) ? '공용' : esc(item.owner || '문태양');
 
     const card = document.createElement('article');
-    card.className = 'item-card';
+    card.className = `item-card ${ratioCls}`;
+    card.dataset.category = item.category || '기타';
     card.innerHTML = `
       <div class="item-card-bar"><span>${esc(item.id || 'ARCHIVE.DAT')}</span><span>[열람·편집]</span></div>
-      <div class="item-thumb-box">
-        <img class="item-thumb" src="${coverSrc}" alt="${esc(item.title)}" onerror="this.onerror=null;this.src='${FALLBACK_COVER}';" />
+      <div class="item-thumb-box ${ratioCls}">
+        <img class="item-thumb" src="${coverSrc}" alt="${esc(item.title)}" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_COVER}';" />
         <span class="cat-sticker ${catCls}">${catIcon} ${esc(item.category)}</span>
         <span class="star-sticker">${stars}</span>
       </div>
@@ -415,6 +443,7 @@ async function spawnDetailWindow(item) {
 
   detailWindowCount += 1;
   const offset = (detailWindowCount % 6) * 26;
+  const ratioCls = getCategoryRatioClass(item.category);
   const ytQuery = item.category === '음악'
     ? `${item.creator} ${item.title} official`
     : item.category === '도서'
@@ -451,8 +480,10 @@ async function spawnDetailWindow(item) {
     </div>
     <div class="win-body">
       <div class="det-view-mode">
-        <div class="detail-hero">
-          <img class="detail-cover" src="${esc(item.coverUrl || FALLBACK_COVER)}" alt="${esc(item.title)}" onerror="this.onerror=null;this.src='${FALLBACK_COVER}';" />
+        <div class="detail-hero ${ratioCls}">
+          <div class="detail-cover-frame ${ratioCls}">
+            <img class="detail-cover" src="${esc(item.coverUrl || FALLBACK_COVER)}" alt="${esc(item.title)}" onerror="this.onerror=null;this.src='${FALLBACK_COVER}';" />
+          </div>
           <div>
             <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
               <span style="padding:2px 8px; border:2px solid #111; background:var(--brutal-yellow); font-size:0.75rem; font-weight:900;">${esc(item.category)}</span>
@@ -589,6 +620,7 @@ async function spawnDetailWindow(item) {
         const q = encodeURIComponent(`${o.creator || ''} ${o.title || ''}`.trim());
         return {
           localItem: o,
+          category: o.category || item.category,
           title: o.title || '제목 미상',
           creator: `${o.creator || '제작자 미상'}${o.category ? ` · ${o.category}` : ''}`,
           thumb: o.coverUrl || FALLBACK_COVER,
@@ -624,11 +656,14 @@ async function spawnDetailWindow(item) {
 
       for (const qRaw of queries) {
         if (localRecs.length + externalRecs.length >= 3) break;
-        const json = await (await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(qRaw)}&country=KR&media=music&entity=song&limit=8`)).json();
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(qRaw)}&country=KR&media=music&entity=song&limit=8`);
+        if (!res.ok) continue;
+        const json = await res.json();
         (json.results || []).forEach(r => {
           const track = r.trackName || r.collectionName || '';
           const artist = r.artistName || '아티스트 미상';
           pushUniqueExternal({
+            category: '음악',
             title: track,
             creator: artist,
             thumb: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '600x600bb') : FALLBACK_COVER,
@@ -649,10 +684,13 @@ async function spawnDetailWindow(item) {
 
       for (const qRaw of queries) {
         if (localRecs.length + externalRecs.length >= 3) break;
-        const json = await (await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(qRaw)}&country=KR&media=movie&limit=8`)).json();
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(qRaw)}&country=KR&media=movie&limit=8`);
+        if (!res.ok) continue;
+        const json = await res.json();
         (json.results || []).forEach(r => {
           const movieTitle = r.trackName || r.collectionName || '';
           pushUniqueExternal({
+            category: '영상',
             title: movieTitle,
             creator: r.artistName || r.primaryGenreName || '영상',
             thumb: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '300x300bb') : FALLBACK_COVER,
@@ -664,15 +702,15 @@ async function spawnDetailWindow(item) {
     } else {
       const qRaw = (item.creator && item.creator !== '미상' ? item.creator : item.title || '').trim();
       if (qRaw) {
-        const json = await (await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(qRaw)}&maxResults=6`)).json();
-        (json.items || []).forEach(v => {
-          const info = v.volumeInfo || {};
+        const bookCands = await fetchOfficialBookCandidates(qRaw);
+        bookCands.forEach(b => {
           pushUniqueExternal({
-            title: info.title || '',
-            creator: (info.authors || ['저자미상']).join(', '),
-            thumb: ((info.imageLinks && info.imageLinks.thumbnail) || FALLBACK_COVER).replace(/^http:\/\//i, 'https://'),
-            yt: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${info.title || ''} 책 리뷰`)}`,
-            link: info.infoLink || ''
+            category: '도서',
+            title: b.title || '',
+            creator: b.creator || '저자미상',
+            thumb: b.coverUrl || FALLBACK_COVER,
+            yt: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${b.title || ''} 책 리뷰`)}`,
+            link: b.sourceUrl || ''
           });
         });
       }
@@ -685,22 +723,27 @@ async function spawnDetailWindow(item) {
       recGrid.innerHTML = '';
     } else {
       statusEl.textContent = `연관 자료 ${recs.length}건을 불러왔습니다. (보관함 ${localRecs.length}건 · 외부 ${Math.max(0, recs.length - localRecs.length)}건)`;
-      recGrid.innerHTML = recs.map((r, idx) => `
-        <div class="rec-card" data-rec-idx="${idx}">
-          <div>
-            <img class="rec-thumb" src="${esc(r.thumb)}" alt="${esc(r.title)}" onerror="this.onerror=null;this.src='${FALLBACK_COVER}';" />
-            <div style="font-size:0.84rem; font-weight:900; margin-bottom:2px;">${esc(r.title)}</div>
-            <div style="font-size:0.74rem; font-weight:700; color:#4a4a4a; margin-bottom:8px;">${esc(r.creator)}</div>
+      recGrid.innerHTML = recs.map((r, idx) => {
+        const recRatioCls = getCategoryRatioClass(r.category || item.category);
+        return `
+          <div class="rec-card ${recRatioCls}" data-rec-idx="${idx}">
+            <div>
+              <div class="rec-thumb-wrap ${recRatioCls}">
+                <img class="rec-thumb" src="${esc(r.thumb)}" alt="${esc(r.title)}" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_COVER}';" />
+              </div>
+              <div style="font-size:0.84rem; font-weight:900; margin-bottom:2px;">${esc(r.title)}</div>
+              <div style="font-size:0.74rem; font-weight:700; color:#4a4a4a; margin-bottom:8px;">${esc(r.creator)}</div>
+            </div>
+            <div style="display:flex; gap:5px;">
+              ${r.localItem
+                ? `<button type="button" class="btn95 yellow sm btn-open-local-rec" style="flex:1;">기록 열람</button>`
+                : `<a class="btn95 pink sm" style="flex:1;" href="${r.yt}" target="_blank" rel="noopener noreferrer">[PLAY] YouTube</a>`
+              }
+              ${r.link ? `<a class="btn95 sm" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">정보</a>` : ''}
+            </div>
           </div>
-          <div style="display:flex; gap:5px;">
-            ${r.localItem
-              ? `<button type="button" class="btn95 yellow sm btn-open-local-rec" style="flex:1;">기록 열람</button>`
-              : `<a class="btn95 pink sm" style="flex:1;" href="${r.yt}" target="_blank" rel="noopener noreferrer">[PLAY] YouTube</a>`
-            }
-            ${r.link ? `<a class="btn95 sm" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">정보</a>` : ''}
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
 
       recGrid.querySelectorAll('.btn-open-local-rec').forEach(btn => {
         const card = btn.closest('.rec-card');
@@ -857,13 +900,85 @@ document.addEventListener('click', async e => {
   }
 });
 
-// ============================================================
-// 6. 새 감상 기록 등록 모달 (카테고리 선선택 + 타임아웃 검색 + 1MB 압축)
-// ============================================================
+// 상세 창 편집 폼(.det-edit-form) 저장 처리
+document.addEventListener('submit', async e => {
+  const editForm = e.target.closest('.det-edit-form');
+  if (!editForm) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  const winEl = editForm.closest('.floating-win[data-item-key]');
+  if (!winEl) return;
+
+  const itemKey = winEl.dataset.itemKey;
+  const item = detailItemRegistry[itemKey];
+  if (!item || !item.id) {
+    showWin95MessageBox('편집 불가 — MY-ARCHIVE 95', '고유 식별번호(ID)가 없는 자료는 수정할 수 없습니다.', 'boom');
+    return;
+  }
+
+  const checkedRating = editForm.querySelector('input[name="editRating"]:checked');
+  const watchDateVal = (editForm.dateY && editForm.dateM && editForm.dateD && typeof getWin95DateValue === 'function')
+    ? getWin95DateValue(editForm.dateY, editForm.dateM, editForm.dateD)
+    : normalizeDateString(item.watchDate);
+
+  const payload = {
+    action: 'update',
+    id: item.id,
+    category: editForm.category.value,
+    title: editForm.title.value.trim(),
+    creator: editForm.creator.value.trim(),
+    genre: editForm.genre.value.trim() || '일반',
+    rating: checkedRating ? Number(checkedRating.value) : (Number(item.rating) || 5),
+    watchDate: watchDateVal,
+    coverUrl: editForm.coverUrl.value.trim(),
+    sourceUrl: editForm.sourceUrl.value.trim(),
+    review: editForm.review.value.trim(),
+    owner: item.owner || '문태양',
+    shared: item.shared || 'Y'
+  };
+
+  const saveBtn = editForm.querySelector('.btn-save-edit');
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = '저장 중...';
+  }
+  setLoadingCursor(true);
+
+  try {
+    const res = await fetch(GAS_WEB_APP_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const json = await res.json();
+    if (json.status === 'success' && json.item) {
+      playRetroTone('open');
+      const idx = archiveItems.findIndex(x => String(x.id) === String(item.id));
+      if (idx !== -1) archiveItems[idx] = json.item;
+      saveLocalCache(STORAGE_KEYS.ARCHIVE, archiveItems);
+      refreshAllViews();
+      closeWindow(winEl.id);
+      spawnDetailWindow(json.item);
+    } else {
+      showWin95MessageBox('편집 저장 오류 — MY-ARCHIVE 95', json.message || '편집 내용을 저장하지 못했습니다.', 'boom');
+    }
+  } catch {
+    showWin95MessageBox('통신 오류 — MY-ARCHIVE 95', '편집 저장 중 서버 회선 오류가 발생했습니다.', 'boom');
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = '편집 내용 저장(S)';
+    }
+    setLoadingCursor(false);
+  }
+});
 
 // ============================================================
-// 공식 음원 사이트 앨범아트 조회 유틸리티 (유튜브 썸네일 대체용)
+// 6. 새 감상 기록 등록 모달 (카테고리 선선택 + 다중 메타데이터 폴백 + 1MB 압축)
 // ============================================================
+
+// 공식 음원 사이트 앨범아트 조회 유틸리티 (유튜브 썸네일 대체용)
 function isYoutubeAssetUrl(url) {
   return /(youtube\.com|youtu\.be|ytimg\.com|ggpht\.com)/i.test(String(url || ''));
 }
@@ -965,6 +1080,112 @@ async function fetchOfficialMusicCandidates(rawQuery, signal) {
   return results;
 }
 
+// 도서 서지·표지 클라이언트 폴백 유틸리티 (Google Books API + Open Library API)
+async function fetchOfficialBookCandidates(rawQuery, signal) {
+  let cleanKeyword = String(rawQuery || '').trim();
+  if (!cleanKeyword) return [];
+
+  // URL이 입력된 경우 슬러그/쿼리에서 검색 키워드 정제
+  if (/^https?:\/\//i.test(cleanKeyword)) {
+    try {
+      const u = new URL(cleanKeyword);
+      const qParam = u.searchParams.get('q') || u.searchParams.get('query') || u.searchParams.get('keyword') || u.searchParams.get('searchTerm');
+      if (qParam) {
+        cleanKeyword = qParam.trim();
+      } else {
+        cleanKeyword = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '')
+          .replace(/[-_]+/g, ' ')
+          .replace(/\.[a-z0-9]+$/i, '')
+          .trim();
+      }
+    } catch {}
+  }
+
+  const results = [];
+  const seenKeys = new Set();
+
+  const pushBook = cand => {
+    const title = String(cand.title || '').trim();
+    const creator = String(cand.creator || '저자 미상').trim();
+    const key = `${title.toLowerCase()}|${creator.toLowerCase()}`;
+    if (!title || seenKeys.has(key) || results.length >= 6) return;
+    seenKeys.add(key);
+    results.push({
+      category: '도서',
+      title,
+      creator,
+      genre: cand.genre || '도서',
+      year: cand.year || '',
+      extra: cand.extra || '',
+      source: cand.source || '도서 DB',
+      coverUrl: cand.coverUrl || '',
+      sourceUrl: cand.sourceUrl || ''
+    });
+  };
+
+  // 1순위: Google Books API (일반 검색 -> 부족 시 intitle 보조 검색)
+  const gbQueries = [cleanKeyword];
+  if (!/^intitle:/i.test(cleanKeyword) && cleanKeyword.length >= 2) {
+    gbQueries.push(`intitle:${cleanKeyword}`);
+  }
+
+  for (const gbQ of gbQueries) {
+    if (results.length >= 4) break;
+    try {
+      const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(gbQ)}&maxResults=6&printType=books`;
+      const res = await fetch(gbUrl, { signal });
+      if (res.ok) {
+        const json = await res.json();
+        (json.items || []).forEach(v => {
+          const info = v.volumeInfo || {};
+          const rawThumb = (info.imageLinks && (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail)) || '';
+          const safeThumb = rawThumb
+            ? String(rawThumb).replace(/^http:\/\//i, 'https://').replace('&edge=curl', '')
+            : '';
+          pushBook({
+            title: info.title || '',
+            creator: Array.isArray(info.authors) && info.authors.length ? info.authors.join(', ') : '저자 미상',
+            genre: Array.isArray(info.categories) && info.categories.length ? info.categories[0] : '도서',
+            year: info.publishedDate ? String(info.publishedDate).slice(0, 4) : '',
+            extra: info.publisher ? `출판: ${info.publisher}` : '',
+            source: 'Google Books',
+            coverUrl: safeThumb,
+            sourceUrl: info.infoLink || info.previewLink || ''
+          });
+        });
+      }
+    } catch {}
+  }
+
+  // 2순위: Open Library Search API 폴백 (Google Books 할당량 초과 또는 결과 부족 시)
+  if (results.length < 2) {
+    try {
+      const olUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(cleanKeyword)}&limit=6`;
+      const olRes = await fetch(olUrl, { signal });
+      if (olRes.ok) {
+        const olJson = await olRes.json();
+        (olJson.docs || []).forEach(doc => {
+          const coverUrl = doc.cover_i
+            ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`
+            : '';
+          pushBook({
+            title: doc.title || '',
+            creator: Array.isArray(doc.author_name) && doc.author_name.length ? doc.author_name.join(', ') : '저자 미상',
+            genre: Array.isArray(doc.subject) && doc.subject.length ? doc.subject[0] : '도서',
+            year: doc.first_publish_year ? String(doc.first_publish_year) : '',
+            extra: Array.isArray(doc.publisher) && doc.publisher.length ? `출판: ${doc.publisher[0]}` : '',
+            source: 'Open Library',
+            coverUrl,
+            sourceUrl: doc.key ? `https://openlibrary.org${doc.key}` : ''
+          });
+        });
+      }
+    } catch {}
+  }
+
+  return results;
+}
+
 let regEventsBound = false;
 let regSearchAbortCtrl = null;
 
@@ -1051,9 +1272,9 @@ function ensureRegisterWindowExists() {
 
         <!-- STEP 3: 상세 정보 입력 및 저장 -->
         <form id="archive-form" class="sunken-box">
-          <div style="display:grid; grid-template-columns:130px 1fr; gap:12px; margin-bottom:10px;">
+          <div class="reg-form-top-grid" style="display:grid; grid-template-columns:130px 1fr; gap:12px; margin-bottom:10px;">
             <div>
-              <img id="preview-cover" src="${FALLBACK_COVER}" alt="표지" style="width:100%; height:155px; object-fit:cover; border:2px solid #111; background:#111; margin-bottom:4px;" />
+              <img id="preview-cover" src="${FALLBACK_COVER}" alt="표지" style="width:100%; height:155px; object-fit:contain; border:2px solid #111; background:#1a1a1a; margin-bottom:4px;" />
               <label class="btn95 sm" style="width:100%; font-size:0.7rem; padding:4px 6px;">
                 ${PIXEL_ICONS.CAMERA} 사진 압축 첨부
                 <input type="file" id="inp-cover-file" accept="image/*" style="display:none;" />
@@ -1267,7 +1488,9 @@ async function runRankedSearch() {
   showRegAlert(
     category === '음악'
       ? `[음악] 「${query}」 공식 음원 사이트 앨범아트를 조회하고 있습니다...`
-      : `[${category}] 「${query}」 서지·메타데이터를 조회하고 있습니다...`
+      : category === '도서'
+        ? `[도서] 「${query}」 국내외 서지 DB 및 도서 표지를 조회하고 있습니다...`
+        : `[${category}] 「${query}」 서지·메타데이터를 조회하고 있습니다...`
   );
 
   try {
@@ -1298,6 +1521,36 @@ async function runRankedSearch() {
       }
 
       list = [...officialMusicList, ...gasMusicList];
+    } else if (category === '도서') {
+      // 1. GAS 백엔드(알라딘/네이버 등) 우선 시도 후 실패·부족 시 Google Books + Open Library 폴백
+      let gasBookList = [];
+      try {
+        const url = `${GAS_WEB_APP_URL}?action=search&q=${encodeURIComponent(query)}&title=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}`;
+        const res = await fetch(url, { signal: controller.signal });
+        if (res.ok) {
+          const parsed = JSON.parse(await res.text());
+          if (Array.isArray(parsed.candidates)) {
+            gasBookList = parsed.candidates.map(c => ({
+              ...c,
+              category: '도서',
+              coverUrl: c.coverUrl ? String(c.coverUrl).replace(/^http:\/\//i, 'https://') : ''
+            }));
+          }
+        }
+      } catch {}
+
+      let fallbackBooks = [];
+      if (gasBookList.length < 3) {
+        fallbackBooks = await fetchOfficialBookCandidates(query, controller.signal);
+      }
+
+      const seenBookKeys = new Set();
+      [...gasBookList, ...fallbackBooks].forEach(b => {
+        const key = `${String(b.title || '').trim().toLowerCase()}|${String(b.creator || '').trim().toLowerCase()}`;
+        if (!b.title || seenBookKeys.has(key)) return;
+        seenBookKeys.add(key);
+        list.push(b);
+      });
     } else {
       const url = `${GAS_WEB_APP_URL}?action=search&q=${encodeURIComponent(query)}&title=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}`;
       const res = await fetch(url, { signal: controller.signal });
@@ -1456,6 +1709,9 @@ async function handleRegisterSubmit(e) {
         if (idx !== -1) archiveItems[idx] = json.item;
       } else {
         archiveItems.unshift(json.item);
+        if (typeof window.unlockAchievement === 'function') {
+          try { window.unlockAchievement('first_archive'); } catch {}
+        }
       }
       saveLocalCache(STORAGE_KEYS.ARCHIVE, archiveItems);
       refreshAllViews();
@@ -1554,8 +1810,9 @@ function renderCalendarApp() {
   const firstDayOfWeek = new Date(calCurrentYear, calCurrentMonth - 1, 1).getDay();
   const daysInMonth = new Date(calCurrentYear, calCurrentMonth, 0).getDate();
 
+  const personalItems = getPersonalArchiveItems();
   const itemsByDate = {};
-  archiveItems.forEach(item => {
+  personalItems.forEach(item => {
     const dStr = String(item.watchDate || '').slice(0, 10);
     if (dStr.startsWith(ymPrefix)) {
       itemsByDate[dStr] = itemsByDate[dStr] || [];
@@ -1706,7 +1963,8 @@ function renderMoodRecommenderApp() {
   ];
 
   const activeMood = moods.find(m => m.key === currentMoodType) || moods[0];
-  const poolSource = archiveItems.length > 0 ? archiveItems : fallbackQuotes;
+  const personalItems = getPersonalArchiveItems();
+  const poolSource = personalItems.length > 0 ? personalItems : fallbackQuotes;
 
   let matchedPool = poolSource.filter(item =>
     activeMood.keywords.some(kw => `${item.title} ${item.genre} ${item.review}`.toLowerCase().includes(kw))
@@ -1770,12 +2028,12 @@ function renderArchiveQuizApp() {
   const body = document.getElementById('quiz-app-body');
   if (!body) return;
 
-  const pool = getMyVisibleArchiveItems();
+  const pool = getPersonalArchiveItems();
   if (pool.length < 4) {
     body.innerHTML = `
       <div class="sunken-box" style="text-align:center;padding:24px;">
-        <p style="font-weight:900;margin-bottom:8px;">4지선다 기억력 퀴즈를 출제하려면 최소 4건 이상의 감상 자료가 필요합니다.</p>
-        <p style="font-size:0.8rem;color:#555;">현재 보관 중인 자료: ${pool.length}건</p>
+        <p style="font-weight:900;margin-bottom:8px;">4지선다 기억력 퀴즈를 출제하려면 최소 4건 이상의 개인 감상 자료가 필요합니다.</p>
+        <p style="font-size:0.8rem;color:#555;">현재 개인 보관 중인 자료: ${pool.length}건</p>
       </div>
     `;
     return;
@@ -1837,6 +2095,9 @@ function renderArchiveQuizApp() {
         quizScore += quizHintUsed ? 5 : 10;
         quizCount++;
         playRetroTone('fanfare');
+        if (typeof window.unlockAchievement === 'function') {
+          try { window.unlockAchievement('quiz_correct'); } catch {}
+        }
         fb.style.display = 'block';
         fb.style.background = 'var(--brutal-green)';
         fb.style.color = '#111111';
@@ -1857,7 +2118,7 @@ function renderArchiveQuizApp() {
 }
 
 // ------------------------------------------------------------
-// 8-4. 인터랙티브 가로 연표 & 상·하반기 레이더 차트 비교 (TIMELINE95.EXE)
+// 8-4. 개인별 가로 감상 연표 & 상·하반기 레이더 차트 비교 (TIMELINE95.EXE)
 // ------------------------------------------------------------
 let radarComparisonChart = null;
 
@@ -1865,7 +2126,10 @@ function renderTimelineAndRadarApp() {
   const body = document.getElementById('timeline-app-body');
   if (!body) return;
 
-  const sortedByDate = [...archiveItems].sort((a, b) => String(a.watchDate).localeCompare(String(b.watchDate)));
+  const me = typeof getCurrentUser === 'function' ? getCurrentUser() : { username: '문태양' };
+  const ownerTag = String(me?.username || '문태양').trim();
+  const personalRecords = getPersonalArchiveItems();
+  const sortedByDate = [...personalRecords].sort((a, b) => String(a.watchDate).localeCompare(String(b.watchDate)));
   const cats = ['도서', '음악', '영상', '기타'];
 
   const h1Data = cats.map(c => sortedByDate.filter(i => i.category === c && Number(String(i.watchDate).slice(5, 7)) <= 6).length);
@@ -1873,8 +2137,8 @@ function renderTimelineAndRadarApp() {
 
   body.innerHTML = `
     <div class="box-head">
-      <span>연대기순 가로 감상 연표 (클릭 시 상세 열람)</span>
-      <span class="tag-mini">총 ${sortedByDate.length}개 노드</span>
+      <span>@${esc(ownerTag)} 개인 감상 연표 (클릭 시 상세 열람)</span>
+      <span class="tag-mini">내 기록 ${sortedByDate.length}개 노드</span>
     </div>
     <div class="timeline-scroll-wrap">
       <div class="timeline-track">
@@ -1884,13 +2148,13 @@ function renderTimelineAndRadarApp() {
             <div style="font-size:0.84rem;font-weight:900;margin:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.title)}</div>
             <div style="font-size:0.74rem;color:#555;">[${esc(it.category)}] ★${it.rating}</div>
           </div>
-        `).join('') : '<div style="padding:12px;font-weight:800;">출력할 연표 자료가 없습니다.</div>'}
+        `).join('') : '<div style="padding:12px;font-weight:800;">출력할 개인 감상 연표 자료가 없습니다. 먼저 감상 기록을 등록해 주십시오.</div>'}
       </div>
     </div>
 
     <div class="sunken-box">
       <div class="box-head">
-        <span>상반기(사전) vs 하반기(사후) 매체 활동 레이더 비교</span>
+        <span>상반기(사전) vs 하반기(사후) 내 매체 활동 레이더 비교</span>
         <button type="button" class="btn95 yellow sm" id="btn-save-radar-png">${PIXEL_ICONS.CHART} 레이더 차트 PNG 저장</button>
       </div>
       <div style="height:230px;position:relative;">
@@ -1901,7 +2165,7 @@ function renderTimelineAndRadarApp() {
 
   body.querySelectorAll('[data-tl-id]').forEach(node => {
     node.addEventListener('click', () => {
-      const target = archiveItems.find(x => x.id === node.dataset.tlId);
+      const target = personalRecords.find(x => String(x.id) === String(node.dataset.tlId));
       if (target) spawnDetailWindow(target);
     });
   });
@@ -1942,7 +2206,7 @@ function renderTimelineAndRadarApp() {
     if (!radarCanvas) return;
     const a = document.createElement('a');
     a.href = radarCanvas.toDataURL('image/png');
-    a.download = `MyArchive_레이더비교_${normalizeDateString('')}.png`;
+    a.download = `MyArchive_개인레이더비교_${normalizeDateString('')}.png`;
     a.click();
     playRetroTone('open');
   });
