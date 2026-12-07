@@ -1,14 +1,15 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — 3D CRT Animation, BIOS POST, Splash & Text SETUP
-// (Centered Compact 3D CRT Monitor, No On-Screen Hint Text, Forward BGM)
+// (Centered Compact 3D CRT Monitor, Skip/Esc Support, Safe-Area 1fr Setup, Forward BGM)
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootAnimation = 'v2026.11.30-centered-compact-crt-forward-bgm';
+window.__MOD_VERSIONS.bootAnimation = 'v2026.12.07-skip-esc-safe-area-1fr';
 
 const ANIM_SETUP_KEY = 'myarchive95_setup_v1';
 const DEFAULT_ANIM_SETUP = { resolution: '100', theme: 'theme-teal', crt: true, sound: true };
 const THEME_CLASSES = ['theme-teal', 'theme-navy', 'theme-olive', 'theme-plum', 'theme-brick', 'theme-matrix', 'theme-grid'];
+const SETUP_RESPONSIVE_STYLE_ID = 'myarchive95-setup-overlay-style';
 
 // 기존 대기 화면(CLICK TO RETRACE)이 뜨지 않도록 차단
 window.mountPreClickStartScreen = function () {};
@@ -43,9 +44,8 @@ function getAnimAudioContext() {
   return Ctx ? new Ctx() : null;
 }
 
-// 백그라운드 음악은 항상 순방향 재생 유지
 function triggerForwardMusicFor3dAnimation() {
-  if (!isAnimSoundEnabled()) return;
+  if (window.__BOOT_SKIP_TO_DESKTOP === true || !isAnimSoundEnabled()) return;
   try {
     if (typeof window.__startForwardMusicFor3dAnimation === 'function') {
       window.__startForwardMusicFor3dAnimation();
@@ -68,6 +68,143 @@ function stopBootMusicAfterBios() {
       window.stopPreClickWaitAudio();
     }
   } catch {}
+}
+
+function ensureSetupOverlayResponsiveStyle() {
+  if (document.getElementById(SETUP_RESPONSIVE_STYLE_ID)) return;
+  const parent = document.head || document.documentElement;
+  if (!parent) return;
+
+  const style = document.createElement('style');
+  style.id = SETUP_RESPONSIVE_STYLE_ID;
+  style.textContent = `
+    #bios-text-setup-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      background: #000080;
+      color: #ffffff;
+      font-family: "DungGeunMo","Galmuri11","Fixedsys",monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      box-sizing: border-box;
+      user-select: none;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    #bios-text-setup-overlay .bios-setup-box {
+      width: 100%;
+      max-width: 680px;
+      border: 2px solid #ffffff;
+      outline: 2px solid #000080;
+      background: #000080;
+      box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      margin: auto;
+    }
+    #bios-text-setup-overlay .bios-setup-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 0.86rem;
+    }
+    #bios-text-setup-overlay .bios-setup-grid {
+      border: 1px solid #80bfff;
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+    #bios-text-setup-overlay .bios-setup-row {
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+    }
+    #bios-text-setup-overlay .bios-setup-label {
+      color: #00ffff;
+      font-weight: 700;
+    }
+    #bios-text-setup-overlay .bios-setup-select {
+      background: #040826;
+      color: #ffffff;
+      border: 1px solid #80bfff;
+      padding: 6px 8px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      width: 100%;
+      min-width: 0;
+      min-height: 36px;
+      box-sizing: border-box;
+    }
+    #bios-text-setup-overlay .bios-setup-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      color: #c0c0c0;
+      font-size: 0.78rem;
+    }
+    #bios-text-setup-overlay .bios-setup-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    #bios-text-setup-overlay .bios-setup-actions button {
+      min-height: 36px;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 700;
+    }
+    .crt-skip-float-btn {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 2147483647;
+      background: #ffe600;
+      color: #111111;
+      border: 3px solid #111111;
+      box-shadow: 3px 3px 0 #111111;
+      padding: 6px 12px;
+      min-height: 36px;
+      font-family: "DungGeunMo","Galmuri11","Fixedsys",monospace;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .crt-skip-float-btn:hover {
+      background: #ff2a6d;
+      color: #ffffff;
+    }
+    @media (max-width: 600px) {
+      #bios-text-setup-overlay {
+        align-items: flex-start;
+        padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      }
+      #bios-text-setup-overlay .bios-setup-body {
+        padding: 12px;
+        font-size: 0.82rem;
+      }
+      #bios-text-setup-overlay .bios-setup-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      #bios-text-setup-overlay .bios-setup-actions {
+        width: 100%;
+      }
+      #bios-text-setup-overlay .bios-setup-actions button {
+        flex: 1 1 0;
+      }
+    }
+  `;
+  parent.appendChild(style);
 }
 
 function applyInitialSetupToSystem(cfg) {
@@ -97,6 +234,19 @@ function applyInitialSetupToSystem(cfg) {
 }
 
 function openInitialSetupScreen(forceOpen = false, onCompleteCallback = null) {
+  if (window.__BOOT_SKIP_TO_DESKTOP === true) {
+    const existingCfg = loadInitialSetup();
+    applyInitialSetupToSystem(existingCfg || DEFAULT_ANIM_SETUP);
+    if (typeof window.__onInitialSetupComplete === 'function') {
+      return window.__onInitialSetupComplete();
+    }
+    if (typeof onCompleteCallback === 'function') {
+      return onCompleteCallback();
+    }
+    return;
+  }
+
+  ensureSetupOverlayResponsiveStyle();
   document.body.classList.add('boot-locked');
   const existingCfg = loadInitialSetup();
 
@@ -126,30 +276,25 @@ function openInitialSetupScreen(forceOpen = false, onCompleteCallback = null) {
 
   const overlay = document.createElement('div');
   overlay.id = 'bios-text-setup-overlay';
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:999999;background:#000080;color:#ffffff;font-family:"DungGeunMo","Galmuri11","Fixedsys",monospace;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;user-select:none;';
-
-  const selStyle = 'background:#040826;color:#ffffff;border:1px solid #80bfff;padding:5px 8px;font-family:inherit;';
-  const rowStyle = 'display:grid;grid-template-columns:150px 1fr;align-items:center;gap:8px;';
-  const lblStyle = 'color:#00ffff;font-weight:700;';
 
   overlay.innerHTML = `
-    <div style="width:100%;max-width:680px;border:2px solid #ffffff;outline:2px solid #000080;background:#000080;box-shadow:6px 6px 0 rgba(0,0,0,0.55);display:flex;flex-direction:column;">
-      <div style="background:#c0c0c0;color:#000080;padding:4px 10px;font-weight:700;font-size:0.9rem;display:flex;justify-content:space-between;">
+    <div class="bios-setup-box">
+      <div style="background:#c0c0c0;color:#000080;padding:4px 10px;font-weight:700;font-size:0.9rem;display:flex;justify-content:space-between;gap:8px;">
         <span>MY-ARCHIVE 95 SYSTEM SETUP UTILITY v1.0</span><span>[TEXT MODE]</span>
       </div>
-      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;font-size:0.86rem;">
+      <div class="bios-setup-body">
         <div style="color:#ffff55;line-height:1.45;">최초 실행 환경설정입니다. 원하는 표시 및 사운드 옵션을 선택한 뒤<br>[저장 및 부팅]을 누르십시오. (설정은 브라우저에 저장됩니다)</div>
-        <div style="border:1px solid #80bfff;padding:12px;display:grid;gap:10px;">
-          <div style="${rowStyle}"><label for="setup-res-select" style="${lblStyle}">1. 화면 해상도</label><select id="setup-res-select" style="${selStyle}"><option value="90" ${current.resolution === '90' ? 'selected' : ''}>COMPACT (90% / 13px)</option><option value="100" ${current.resolution === '100' ? 'selected' : ''}>STANDARD (100% / 14px - 기본)</option><option value="110" ${current.resolution === '110' ? 'selected' : ''}>LARGE (110% / 15px)</option></select></div>
-          <div style="${rowStyle}"><label for="setup-theme-select" style="${lblStyle}">2. 바탕화면 테마</label><select id="setup-theme-select" style="${selStyle}"><option value="theme-teal" ${current.theme === 'theme-teal' ? 'selected' : ''}>WIN95 TEAL (#008080 - 기본)</option><option value="theme-navy" ${current.theme === 'theme-navy' ? 'selected' : ''}>DEEP NAVY (#102542)</option><option value="theme-olive" ${current.theme === 'theme-olive' ? 'selected' : ''}>MILITARY OLIVE (#3B5323)</option><option value="theme-plum" ${current.theme === 'theme-plum' ? 'selected' : ''}>RETRO PLUM (#4A2545)</option><option value="theme-brick" ${current.theme === 'theme-brick' ? 'selected' : ''}>BRICK WALL PATTERN</option><option value="theme-matrix" ${current.theme === 'theme-matrix' ? 'selected' : ''}>MATRIX TERMINAL GRID</option><option value="theme-grid" ${current.theme === 'theme-grid' ? 'selected' : ''}>DRAFTING PAPER GRID</option></select></div>
-          <div style="${rowStyle}"><label for="setup-crt-select" style="${lblStyle}">3. CRT 스캔라인</label><select id="setup-crt-select" style="${selStyle}"><option value="on" ${current.crt ? 'selected' : ''}>ENABLED (스캔라인 켜기 - 기본)</option><option value="off" ${!current.crt ? 'selected' : ''}>DISABLED (스캔라인 끄기)</option></select></div>
-          <div style="${rowStyle}"><label for="setup-sound-select" style="${lblStyle}">4. 시스템 사운드</label><select id="setup-sound-select" style="${selStyle}"><option value="on" ${current.sound ? 'selected' : ''}>ENABLED (비프음/부팅음 켜기 - 기본)</option><option value="off" ${!current.sound ? 'selected' : ''}>MUTED (무음 모드)</option></select></div>
+        <div class="bios-setup-grid">
+          <div class="bios-setup-row"><label for="setup-res-select" class="bios-setup-label">1. 화면 해상도</label><select id="setup-res-select" class="bios-setup-select"><option value="90" ${current.resolution === '90' ? 'selected' : ''}>COMPACT (90% / 13px)</option><option value="100" ${current.resolution === '100' ? 'selected' : ''}>STANDARD (100% / 14px - 기본)</option><option value="110" ${current.resolution === '110' ? 'selected' : ''}>LARGE (110% / 15px)</option></select></div>
+          <div class="bios-setup-row"><label for="setup-theme-select" class="bios-setup-label">2. 바탕화면 테마</label><select id="setup-theme-select" class="bios-setup-select"><option value="theme-teal" ${current.theme === 'theme-teal' ? 'selected' : ''}>WIN95 TEAL (#008080 - 기본)</option><option value="theme-navy" ${current.theme === 'theme-navy' ? 'selected' : ''}>DEEP NAVY (#102542)</option><option value="theme-olive" ${current.theme === 'theme-olive' ? 'selected' : ''}>MILITARY OLIVE (#3B5323)</option><option value="theme-plum" ${current.theme === 'theme-plum' ? 'selected' : ''}>RETRO PLUM (#4A2545)</option><option value="theme-brick" ${current.theme === 'theme-brick' ? 'selected' : ''}>BRICK WALL PATTERN</option><option value="theme-matrix" ${current.theme === 'theme-matrix' ? 'selected' : ''}>MATRIX TERMINAL GRID</option><option value="theme-grid" ${current.theme === 'theme-grid' ? 'selected' : ''}>DRAFTING PAPER GRID</option></select></div>
+          <div class="bios-setup-row"><label for="setup-crt-select" class="bios-setup-label">3. CRT 스캔라인</label><select id="setup-crt-select" class="bios-setup-select"><option value="on" ${current.crt ? 'selected' : ''}>ENABLED (스캔라인 켜기 - 기본)</option><option value="off" ${!current.crt ? 'selected' : ''}>DISABLED (스캔라인 끄기)</option></select></div>
+          <div class="bios-setup-row"><label for="setup-sound-select" class="bios-setup-label">4. 시스템 사운드</label><select id="setup-sound-select" class="bios-setup-select"><option value="on" ${current.sound ? 'selected' : ''}>ENABLED (비프음/부팅음 켜기 - 기본)</option><option value="off" ${!current.sound ? 'selected' : ''}>MUTED (무음 모드)</option></select></div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;color:#c0c0c0;font-size:0.78rem;">
+        <div class="bios-setup-footer">
           <span>[ENTER] 저장 및 부팅 · [ESC] 기본값 사용</span>
-          <div style="display:flex;gap:8px;">
-            <button type="button" id="btn-setup-default" style="background:#040826;color:#ffffff;border:1px solid #80bfff;padding:5px 10px;font-family:inherit;font-weight:700;cursor:pointer;">기본값으로 진행</button>
-            <button type="button" id="btn-setup-save" style="background:#c0c0c0;color:#000080;border:2px solid #ffffff;padding:5px 14px;font-family:inherit;font-weight:700;cursor:pointer;">저장 및 부팅</button>
+          <div class="bios-setup-actions">
+            <button type="button" id="btn-setup-default" style="background:#040826;color:#ffffff;border:1px solid #80bfff;padding:5px 10px;">기본값으로 진행</button>
+            <button type="button" id="btn-setup-save" style="background:#c0c0c0;color:#000080;border:2px solid #ffffff;padding:5px 14px;">저장 및 부팅</button>
           </div>
         </div>
       </div>
@@ -267,6 +412,7 @@ function applyRetroBiosViewportStyle(biosEl) {
     }
   }
 }
+
 let __threeScriptPromise = null;
 
 function loadThreeJsLibrary() {
@@ -380,6 +526,13 @@ const easeInOutQuart = t => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t +
 
 function play3dCrtMonitorAnimation(options = {}) {
   return new Promise(resolve => {
+    if (window.__BOOT_SKIP_TO_DESKTOP === true) {
+      document.getElementById('retro-3d-crt-stage')?.remove();
+      resolve();
+      return;
+    }
+
+    ensureSetupOverlayResponsiveStyle();
     document.getElementById('retro-3d-crt-stage')?.remove();
     document.getElementById('pre-click-start-screen')?.remove();
     document.getElementById('pre-click-start-hit-layer')?.remove();
@@ -392,19 +545,23 @@ function play3dCrtMonitorAnimation(options = {}) {
     stage.id = 'retro-3d-crt-stage';
     stage.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:#000000;opacity:1;transition:opacity 0.25s ease;cursor:grab;user-select:none;touch-action:none;';
 
+    const skipBtn = document.createElement('button');
+    skipBtn.type = 'button';
+    skipBtn.className = 'crt-skip-float-btn';
+    skipBtn.textContent = 'SKIP >> [ESC]';
+    stage.appendChild(skipBtn);
+
     document.body.appendChild(stage);
 
     let finished = false, rafId = 0, renderer = null, cleanupFn = null;
     let triggeredBoot = forceAutoPlay;
     let bootStartTime = forceAutoPlay ? performance.now() : 0;
 
-    // 시야(요/피치) 상태
     let targetYaw = 0;
     let targetPitch = 0;
     let currentYaw = 0;
     let currentPitch = 0;
 
-    // 드래그 판별 상태
     let isDragging = false;
     let pointerDownPos = { x: 0, y: 0 };
     let lastPointerPos = { x: 0, y: 0 };
@@ -426,8 +583,26 @@ function play3dCrtMonitorAnimation(options = {}) {
       }, 240);
     };
 
+    skipBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof window.__skipBootFrontEndToLogin === 'function') {
+        finished = true;
+        if (typeof cleanupFn === 'function') cleanupFn();
+        if (rafId) cancelAnimationFrame(rafId);
+        if (renderer) {
+          try { renderer.dispose(); renderer.domElement?.remove(); } catch {}
+        }
+        stage.remove();
+        window.__skipBootFrontEndToLogin();
+        resolve();
+      } else {
+        finishIntro();
+      }
+    });
+
     const triggerMonitorBoot = () => {
-      if (triggeredBoot || finished) return;
+      if (triggeredBoot || finished || window.__BOOT_SKIP_TO_DESKTOP === true) return;
       triggeredBoot = true;
       bootStartTime = performance.now();
       triggerForwardMusicFor3dAnimation();
@@ -438,13 +613,12 @@ function play3dCrtMonitorAnimation(options = {}) {
 
     loadThreeJsLibrary()
       .then(THREE => {
-        if (finished) return;
+        if (finished || window.__BOOT_SKIP_TO_DESKTOP === true) return;
 
         const width = window.innerWidth || 1280, height = window.innerHeight || 720;
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x000000);
 
-        // 화면 정중앙에 축소 배치되도록 카메라 거리 조정
         const camera = new THREE.PerspectiveCamera(42, width / height, 0.05, 100);
         const baseCamPos = new THREE.Vector3(0, 0, 8.6);
         const baseLookAt = new THREE.Vector3(0, 0, 0);
@@ -485,6 +659,7 @@ function play3dCrtMonitorAnimation(options = {}) {
         };
 
         const onPointerDown = e => {
+          if (e.target === skipBtn) return;
           if (triggeredBoot || finished) return;
           triggerForwardMusicFor3dAnimation();
           isDragging = true;
@@ -546,7 +721,7 @@ function play3dCrtMonitorAnimation(options = {}) {
         };
 
         const animateFrame = now => {
-          if (finished) return;
+          if (finished || window.__BOOT_SKIP_TO_DESKTOP === true) return;
 
           currentYaw += (targetYaw - currentYaw) * 0.12;
           currentPitch += (targetPitch - currentPitch) * 0.12;
@@ -669,6 +844,7 @@ function ensureBiosStageDom(overlay) {
 }
 
 function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
+  if (window.__BOOT_SKIP_TO_DESKTOP === true) return;
   const state = bootState || window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: seqId || 1, timers: [] });
   const activeSeqId = typeof seqId === 'number' ? seqId : (state.bootSeqId || 1);
   state.bootSeqId = activeSeqId;
@@ -797,11 +973,13 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
 
 if (typeof window.startBiosBootSequence !== 'function') {
   window.startBiosBootSequence = function (opts = {}) {
+    if (window.__BOOT_SKIP_TO_DESKTOP === true) return;
     const state = window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: 0, timers: [] });
     state.bootSeqId = (state.bootSeqId || 0) + 1;
     const seqId = state.bootSeqId;
 
     const launchBios = () => {
+      if (window.__BOOT_SKIP_TO_DESKTOP === true) return;
       const startBios = () => runBiosPostSequenceOnly(seqId, state);
       if (typeof window.__runBeforeBiosAfterAnimation === 'function') {
         window.__runBeforeBiosAfterAnimation(startBios);
@@ -811,7 +989,7 @@ if (typeof window.startBiosBootSequence !== 'function') {
     };
 
     play3dCrtMonitorAnimation({ alreadyClicked: true, autoStart: true, ...opts }).then(() => {
-      if (seqId === state.bootSeqId) launchBios();
+      if (seqId === state.bootSeqId && window.__BOOT_SKIP_TO_DESKTOP !== true) launchBios();
     });
   };
 }
