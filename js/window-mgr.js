@@ -1,10 +1,10 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Pure Window Manager & Desktop Shell UI
-// (Folder Grouping, Compact Sync Status Icon, Jukebox Mini Tray Widget, Multi-Window & Theme Engine)
+// (Single-Tap Mobile Launch, Touch Targets >= 36px, BSOD Padding, Folder Grouping)
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.windowMgr = typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v2026.12.06-clean-desktop-folders';
+window.__MOD_VERSIONS.windowMgr = typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v2026.12.07-touch-media-bsod';
 
 const ALL_DESKTOP_THEMES = [
   'theme-teal',
@@ -29,6 +29,14 @@ function isPortraitOrCompactViewport() {
   return window.innerWidth <= 768 || (window.innerHeight > window.innerWidth && window.innerWidth <= 900);
 }
 
+function isSingleTapTouchDevice() {
+  return (
+    isPortraitOrCompactViewport() ||
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    'ontouchstart' in window
+  );
+}
+
 function getTopMenubarBottom() {
   const menubar = document.querySelector('.os-menubar, .top-menubar');
   if (menubar) {
@@ -37,7 +45,7 @@ function getTopMenubarBottom() {
       return Math.max(0, Math.round(rect.bottom));
     }
   }
-  return isPortraitOrCompactViewport() ? 28 : 30;
+  return isPortraitOrCompactViewport() ? 30 : 30;
 }
 
 function getWindowCoordinateBounds(winEl) {
@@ -157,6 +165,7 @@ function applyWindowManagerResponsiveStyle() {
       align-self: start;
       justify-content: flex-start;
       overflow: hidden;
+      touch-action: manipulation;
     }
     .desk-icon-box,
     .desktop-icon-art {
@@ -179,7 +188,7 @@ function applyWindowManagerResponsiveStyle() {
       display: none !important;
     }
 
-    /* 폴더 내부 그리드 */
+    /* 폴더 내부 그리드 (단일 탭/클릭 즉시 실행) */
     .wm-folder-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
@@ -197,7 +206,9 @@ function applyWindowManagerResponsiveStyle() {
       display: flex;
       flex-direction: column;
       align-items: center;
+      justify-content: center;
       gap: 5px;
+      min-height: 68px;
       padding: 6px 4px;
       background: transparent;
       border: 1px dotted transparent;
@@ -208,6 +219,7 @@ function applyWindowManagerResponsiveStyle() {
       font-weight: 800;
       text-align: center;
       word-break: keep-all;
+      touch-action: manipulation;
     }
     .wm-folder-item:hover,
     .wm-folder-item:focus {
@@ -248,7 +260,8 @@ function applyWindowManagerResponsiveStyle() {
     #${JUKEBOX_WIDGET_ID} .jbw-titlebar {
       background: linear-gradient(90deg, #000080, #1084d0);
       color: #ffffff;
-      padding: 3px 6px;
+      padding: 4px 6px;
+      min-height: 36px;
       font-weight: 900;
       font-size: 0.72rem;
       display: flex;
@@ -256,6 +269,7 @@ function applyWindowManagerResponsiveStyle() {
       justify-content: space-between;
       cursor: move;
       user-select: none;
+      touch-action: none;
     }
     #${JUKEBOX_WIDGET_ID} .jbw-lcd {
       background: #0c1814;
@@ -290,6 +304,7 @@ function applyWindowManagerResponsiveStyle() {
       padding: 0 6px 6px;
     }
     #${JUKEBOX_WIDGET_ID} .jbw-btn {
+      min-height: 36px;
       background: #c0c0c0;
       color: #111111;
       border-top: 2px solid #ffffff;
@@ -302,6 +317,7 @@ function applyWindowManagerResponsiveStyle() {
       font-weight: 900;
       cursor: pointer;
       text-align: center;
+      touch-action: manipulation;
     }
     #${JUKEBOX_WIDGET_ID} .jbw-btn:active {
       border-top: 2px solid #404040;
@@ -340,6 +356,14 @@ function applyWindowManagerResponsiveStyle() {
     }
     .floating-win .win-ctrl-btns {
       flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .floating-win .win-ctrl-btn {
+      min-height: 36px;
+      min-width: 36px;
+      touch-action: manipulation;
     }
     .floating-win .win-body {
       flex: 1 1 auto;
@@ -348,6 +372,11 @@ function applyWindowManagerResponsiveStyle() {
       overflow-y: auto;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
+    }
+    .floating-win .win-body button,
+    .floating-win .win-body a.btn95 {
+      min-height: 36px;
+      touch-action: manipulation;
     }
     .floating-win .win-body table,
     .floating-win .win-body ul,
@@ -397,10 +426,12 @@ function applyWindowManagerResponsiveStyle() {
     }
     .taskbar-tab {
       max-width: 180px;
+      min-height: 36px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       flex-shrink: 0;
+      touch-action: manipulation;
     }
     #${ACCOUNT_POPUP_ID} {
       position: fixed;
@@ -435,6 +466,7 @@ function applyWindowManagerResponsiveStyle() {
     #${ACCOUNT_POPUP_ID} .acct-pop-btn {
       display: block;
       width: 100%;
+      min-height: 36px;
       text-align: left;
       background: #c0c0c0;
       color: #111111;
@@ -447,6 +479,7 @@ function applyWindowManagerResponsiveStyle() {
       cursor: pointer;
       font-size: 0.76rem;
       font-weight: 800;
+      touch-action: manipulation;
     }
     #${ACCOUNT_POPUP_ID} .acct-pop-btn:hover {
       background: #d4d4d4;
@@ -496,9 +529,25 @@ function applyWindowManagerResponsiveStyle() {
       font-weight: 900;
     }
 
+    /* BSOD 파란 화면 패딩 및 레이아웃 보정 */
+    #win95-bsod,
+    .win95-bsod,
+    .bsod-screen {
+      padding: clamp(18px, 4.5vw, 44px) !important;
+      box-sizing: border-box !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch;
+    }
+    #win95-bsod > div,
+    .win95-bsod > div,
+    .bsod-screen > div {
+      padding: clamp(12px, 3vw, 24px);
+      box-sizing: border-box;
+    }
+
     body.wm-portrait-mode .os-menubar,
     body.wm-portrait-mode .top-menubar {
-      height: 28px;
+      height: 30px;
       padding: 0 6px;
       gap: 4px;
     }
@@ -508,7 +557,8 @@ function applyWindowManagerResponsiveStyle() {
       margin-right: 2px;
     }
     body.wm-portrait-mode .menu-root {
-      padding: 2px 5px;
+      min-height: 28px;
+      padding: 2px 6px;
       font-size: 0.72rem;
     }
     body.wm-portrait-mode .status-pill {
@@ -539,10 +589,12 @@ function applyWindowManagerResponsiveStyle() {
     body.wm-portrait-mode .desk-icon,
     body.wm-portrait-mode .desktop-icon {
       width: 100% !important;
-      height: 82px !important;
-      max-height: 82px !important;
+      min-height: 84px !important;
+      height: 84px !important;
+      max-height: 84px !important;
       padding: 4px 2px !important;
       font-size: 0.69rem !important;
+      touch-action: manipulation;
     }
     body.wm-portrait-mode .desk-icon-box,
     body.wm-portrait-mode .desktop-icon-art {
@@ -553,11 +605,11 @@ function applyWindowManagerResponsiveStyle() {
       position: fixed !important;
       left: 6px !important;
       right: 6px !important;
-      top: var(--menubar-bottom, 28px) !important;
+      top: var(--menubar-bottom, 30px) !important;
       width: calc(100vw - 12px) !important;
       max-width: calc(100vw - 12px) !important;
       height: auto !important;
-      max-height: calc(var(--app-vh, 100vh) - var(--menubar-bottom, 28px) - 42px) !important;
+      max-height: calc(var(--app-vh, 100vh) - var(--menubar-bottom, 30px) - 42px) !important;
       transform: none !important;
     }
     body.wm-portrait-mode .floating-win .win-body {
@@ -584,6 +636,11 @@ function applyWindowManagerResponsiveStyle() {
         height: 38px !important;
         padding: 0 4px;
         gap: 4px;
+      }
+      #win95-bsod,
+      .win95-bsod,
+      .bsod-screen {
+        padding: 20px 18px !important;
       }
     }
   `;
@@ -660,8 +717,8 @@ function ensureMiniJukeboxWidget() {
         <span>JUKEBOX MINI</span>
       </span>
       <div style="display:flex;gap:3px;">
-        <button type="button" data-jbw-act="expand" title="주크박스 본창 열기" style="background:#c0c0c0;color:#111;border:1px solid #fff;font-size:0.65rem;font-weight:900;padding:0 4px;cursor:pointer;">□</button>
-        <button type="button" data-jbw-act="close" title="위젯 닫기" style="background:#c0c0c0;color:#111;border:1px solid #fff;font-size:0.65rem;font-weight:900;padding:0 4px;cursor:pointer;">X</button>
+        <button type="button" data-jbw-act="expand" title="주크박스 본창 열기" style="background:#c0c0c0;color:#111;border:1px solid #fff;min-height:36px;min-width:36px;font-size:0.72rem;font-weight:900;padding:0 6px;cursor:pointer;touch-action:manipulation;">□</button>
+        <button type="button" data-jbw-act="close" title="위젯 닫기" style="background:#c0c0c0;color:#111;border:1px solid #fff;min-height:36px;min-width:36px;font-size:0.72rem;font-weight:900;padding:0 6px;cursor:pointer;touch-action:manipulation;">X</button>
       </div>
     </div>
     <div class="jbw-lcd">
@@ -930,7 +987,7 @@ function ensureAccountPopup() {
   pop.innerHTML = `
     <div class="acct-pop-header">
       <span id="acct-pop-title">계정: 공용</span>
-      <button type="button" id="acct-pop-close" style="background:#c0c0c0;color:#111;border:1px solid #fff;font-size:0.68rem;font-weight:900;cursor:pointer;padding:0 4px;">X</button>
+      <button type="button" id="acct-pop-close" style="background:#c0c0c0;color:#111;border:1px solid #fff;min-height:36px;min-width:36px;font-size:0.75rem;font-weight:900;cursor:pointer;padding:0 6px;touch-action:manipulation;">X</button>
     </div>
     <button type="button" class="acct-pop-btn" id="acct-btn-switch">계정 전환</button>
     <button type="button" class="acct-pop-btn" id="acct-btn-public">공용 계정으로 전환</button>
@@ -981,7 +1038,7 @@ function toggleAccountMenuAtElement(anchorEl) {
   const rect = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : null;
   if (rect) {
     const left = Math.min(window.innerWidth - 208, Math.max(8, rect.left));
-    const top = Math.min(window.innerHeight - 150, rect.bottom + 4);
+    const top = Math.min(window.innerHeight - 160, rect.bottom + 4);
     pop.style.left = `${left}px`;
     pop.style.top = `${top}px`;
   } else {
@@ -1392,7 +1449,7 @@ function openAboutAndLicenseWindow(initialTab = 'creator') {
     winEl.dataset.winTitle = '제작자 및 라이선스 정보 — MY-ARCHIVE 95';
     winEl.dataset.dynamic = 'true';
 
-    const buildVer = window.__MOD_VERSIONS?.windowMgr || 'v2026.12.06';
+    const buildVer = window.__MOD_VERSIONS?.windowMgr || 'v2026.12.07';
 
     winEl.innerHTML = `
       <div class="win-titlebar draggable">
@@ -1663,8 +1720,53 @@ window.addEventListener('window:closed', ev => {
 });
 
 // ============================================================
-// 3. 바탕화면 폴더 그룹화 + 핵심 아이콘만 남기기
+// 3. 바탕화면 폴더 그룹화 + 단일 탭 실행
 // ============================================================
+function bindSingleTapActivation(el, handler) {
+  if (!el || el.dataset.singleTapBound === 'true') return;
+  el.dataset.singleTapBound = 'true';
+
+  let touchMoved = false;
+  let lastTouchTriggeredAt = 0;
+
+  el.addEventListener(
+    'touchstart',
+    () => {
+      touchMoved = false;
+    },
+    { passive: true }
+  );
+
+  el.addEventListener(
+    'touchmove',
+    () => {
+      touchMoved = true;
+    },
+    { passive: true }
+  );
+
+  el.addEventListener('touchend', e => {
+    if (touchMoved) return;
+    if (e.target && e.target.closest('button, a, input, select, textarea')) return;
+    lastTouchTriggeredAt = Date.now();
+    e.preventDefault();
+    e.stopPropagation();
+    handler(e);
+  });
+
+  el.addEventListener('click', e => {
+    if (Date.now() - lastTouchTriggeredAt < 450) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (isSingleTapTouchDevice()) {
+      e.stopPropagation();
+    }
+    handler(e);
+  });
+}
+
 function getRecycleBinIconSvg(hasItems) {
   return hasItems
     ? `
@@ -1821,7 +1923,7 @@ function openDesktopFolderWindow(group) {
       if (item.id === 'icon-sec-ret') {
         bindSecRetHoverTooltipEvents(btn);
       }
-      btn.addEventListener('click', () => {
+      bindSingleTapActivation(btn, () => {
         hideSecRetHoverTooltip();
         if (typeof playRetroTone === 'function') playRetroTone('open');
         item.action();
@@ -1925,7 +2027,6 @@ function injectDesktopWidgetIcons() {
       </svg>`
   };
 
-  // 기존 HTML 정적 아이콘들을 추출해 폴더 안에 흡수하고 바탕화면에서는 숨김
   const allDomIcons = Array.from(iconContainer.querySelectorAll('.desk-icon, .desktop-icon, button, a'));
   const findDomIconByIdOrLabel = (id, label) => {
     const byId = document.getElementById(id);
@@ -1962,7 +2063,7 @@ function injectDesktopWidgetIcons() {
         <span class="desktop-icon-art">${getWin95FolderIconSvg(group.accent)}</span>
         <span class="desktop-icon-label">${group.label}</span>
       `;
-      folderBtn.addEventListener('click', () => {
+      bindSingleTapActivation(folderBtn, () => {
         if (typeof playRetroTone === 'function') playRetroTone('open');
         openDesktopFolderWindow(group);
       });
@@ -1970,7 +2071,6 @@ function injectDesktopWidgetIcons() {
     }
   });
 
-  // 바탕화면에 직접 남기는 단 하나의 유틸리티 아이콘: 휴지통(RECYCLE.BIN)
   if (!document.getElementById('icon-recycle-bin')) {
     const binInitialCount = (window.RecycleBinApp?.getItems?.() || []).length;
     const binBtn = document.createElement(sampleTag);
@@ -1982,12 +2082,36 @@ function injectDesktopWidgetIcons() {
       <span class="desktop-icon-art">${getRecycleBinIconSvg(binInitialCount > 0)}</span>
       <span class="desktop-icon-label">${binInitialCount > 0 ? `RECYCLE.BIN (${binInitialCount})` : 'RECYCLE.BIN'}</span>
     `;
-    binBtn.addEventListener('click', () => {
+    bindSingleTapActivation(binBtn, () => {
       if (typeof playRetroTone === 'function') playRetroTone('open');
       window.openRecycleBinWindow?.();
     });
     iconContainer.appendChild(binBtn);
   }
+
+  // 바탕화면에 직접 노출된 기존 아이콘들도 단일 탭 실행 보장
+  iconContainer.querySelectorAll('.desk-icon:not(.wm-grouped-away), .desktop-icon:not(.wm-grouped-away)').forEach(el => {
+    if (el.id && (el.id.startsWith('folder-') || el.id === 'icon-recycle-bin')) return;
+    if (el.dataset.singleTapBound === 'true') return;
+    el.dataset.singleTapBound = 'true';
+    let touchMoved = false;
+    let lastTouchAt = 0;
+    el.addEventListener('touchstart', () => { touchMoved = false; }, { passive: true });
+    el.addEventListener('touchmove', () => { touchMoved = true; }, { passive: true });
+    el.addEventListener('touchend', e => {
+      if (touchMoved) return;
+      lastTouchAt = Date.now();
+      e.preventDefault();
+      e.stopPropagation();
+      el.click();
+    });
+    el.addEventListener('click', e => {
+      if (Date.now() - lastTouchAt < 450) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    });
+  });
 }
 
 function injectAboutMenuItems() {
@@ -2122,16 +2246,18 @@ function updateTaskbarClock() {
 }
 
 function triggerBsodEasterEgg() {
+  applyWindowManagerResponsiveStyle();
   if (typeof playRetroTone === 'function') playRetroTone('boom');
   const existing = document.getElementById('win95-bsod');
   if (existing) existing.remove();
 
   const bsod = document.createElement('div');
   bsod.id = 'win95-bsod';
-  bsod.style.cssText = 'position:fixed;inset:0;background:#0000aa;color:#ffffff;font-family:monospace;z-index:20000;display:flex;align-items:center;justify-content:center;padding:16px;cursor:pointer;overflow-y:auto;';
+  bsod.className = 'win95-bsod';
+  bsod.style.cssText = 'position:fixed;inset:0;background:#0000aa;color:#ffffff;font-family:monospace;z-index:20000;display:flex;align-items:center;justify-content:center;padding:clamp(18px, 4vw, 44px);cursor:pointer;overflow-y:auto;';
   bsod.innerHTML = `
-    <div style="max-width:620px;width:100%;line-height:1.7;word-break:keep-all;">
-      <div style="background:#c0c0c0;color:#0000aa;display:inline-block;padding:2px 10px;font-weight:900;margin-bottom:18px;">MY-ARCHIVE 95 OS</div>
+    <div style="max-width:620px;width:100%;padding:clamp(12px, 3vw, 24px);line-height:1.7;word-break:keep-all;">
+      <div style="background:#c0c0c0;color:#0000aa;display:inline-block;padding:3px 10px;font-weight:900;margin-bottom:18px;">MY-ARCHIVE 95 OS</div>
       <p style="margin-bottom:14px;">치명적인 취향 과부하 예외 0E가 0028:C0011E36에서 발생했습니다. 현재 실행 중인 감상 기록은 중앙 Google Sheets 및 LocalStorage에 안전하게 보호되고 있습니다.</p>
       <p style="margin-bottom:14px;">* 화면의 아무 곳이나 클릭하거나 키보드의 아무 키나 누르면 데스크톱으로 복귀합니다.</p>
       <p style="text-align:center;margin-top:24px;">Press any key to continue _</p>
@@ -2232,7 +2358,6 @@ document.addEventListener('DOMContentLoaded', () => {
   bindLauncher(['icon-visualizer', 'mnu-open-visualizer'], 'win-visualizer');
   bindLauncher(['icon-gamepack', 'mnu-open-gamepack'], 'win-gamepack');
 
-  // 오른쪽 아래 'J' 트레이 아이콘 클릭 시 별도의 미니 주크박스 위젯 열기
   const trayJukeboxBtn = document.getElementById('tray-jukebox-mini');
   if (trayJukeboxBtn) {
     trayJukeboxBtn.title = '주크박스 미니 위젯 열기/닫기';
@@ -2330,8 +2455,8 @@ function renderTaskManagerList() {
         <span><b>${esc(title)}</b></span>
         <span style="font-size:0.74rem;color:#006600;font-weight:800;">[${status}]</span>
         <div style="display:flex;gap:4px;">
-          <button type="button" class="btn95 sm" data-tm-focus="${esc(w.id)}" style="padding:2px 7px;font-size:0.72rem;">전환</button>
-          <button type="button" class="btn95 pink sm" data-tm-kill="${esc(w.id)}" style="padding:2px 7px;font-size:0.72rem;">작업 끝내기</button>
+          <button type="button" class="btn95 sm" data-tm-focus="${esc(w.id)}" style="padding:4px 8px;font-size:0.72rem;">전환</button>
+          <button type="button" class="btn95 pink sm" data-tm-kill="${esc(w.id)}" style="padding:4px 8px;font-size:0.72rem;">작업 끝내기</button>
         </div>
       </div>
     `;
