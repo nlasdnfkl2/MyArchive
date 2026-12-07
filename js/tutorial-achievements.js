@@ -5,7 +5,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.tutorialAchievements = 'v2026.12.07-tutorial-ach-core';
+  window.__MOD_VERSIONS.tutorialAchievements = 'v2026.12.07-tutorial-ach-wired';
 
   const STORAGE_KEY = 'myarchive95_tutorial_ach_v1';
 
@@ -244,8 +244,7 @@
 
   function unlockAchievement(achId) {
     const def = ACHIEVEMENTS.find(a => a.id === achId);
-    if (!def) return;
-    if (state.unlockedAchievements[achId]) return;
+    if (!def || state.unlockedAchievements[achId]) return;
 
     state.unlockedAchievements[achId] = true;
     saveState();
@@ -263,8 +262,7 @@
     saveState();
     showToast('TUTORIAL STEP CLEAR', `${step.title} 완료!`);
 
-    const allDone = TUTORIAL_STEPS.every(s => Boolean(state.completedSteps[s.id]));
-    if (allDone) {
+    if (TUTORIAL_STEPS.every(s => Boolean(state.completedSteps[s.id]))) {
       unlockAchievement('ach-tutorial-clear');
     }
     renderPanel();
@@ -296,11 +294,7 @@
     } catch {}
   }
 
-  function bindSystemHooks() {
-    if (window.__tut95HooksBound) return;
-    window.__tut95HooksBound = true;
-
-    // 기존 window.openWindow 래핑(있을 경우)
+  function wrapOpenWindowIfReady() {
     if (typeof window.openWindow === 'function' && !window.openWindow.__tutWrapped) {
       const origOpenWindow = window.openWindow;
       const wrapped = function (winId, ...args) {
@@ -310,9 +304,16 @@
       wrapped.__tutWrapped = true;
       window.openWindow = wrapped;
     }
+  }
 
-    // 위젯 DOM 생성/열기 감지
+  function bindSystemHooks() {
+    if (window.__tut95HooksBound) return;
+    window.__tut95HooksBound = true;
+
+    wrapOpenWindowIfReady();
+
     const observer = new MutationObserver(mutations => {
+      wrapOpenWindowIfReady();
       for (const m of mutations) {
         for (const node of m.addedNodes || []) {
           if (node.nodeType === 1 && node.classList?.contains('w95-widget')) {
@@ -323,7 +324,6 @@
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
-    // STONKS95 이벤트 연동
     window.addEventListener('stonks:update', e => {
       const action = e?.detail?.action;
       if (action === 'order') {
@@ -340,7 +340,6 @@
       }
     });
 
-    // 주크박스/트랙 동기화 이벤트 연동
     window.addEventListener('jukebox:sync', () => {
       completeStep('step-explore-archive');
       unlockAchievement('ach-widget-master');
@@ -439,8 +438,11 @@
   function openTutorialWindow() {
     if (typeof window.openWindow === 'function') {
       window.openWindow('win-tutorial');
+    } else {
+      document.getElementById('win-tutorial')?.classList.add('open', 'focused');
     }
-    setTimeout(() => renderPanel(), 20);
+    recordWindowOpen('win-tutorial');
+    renderPanel();
   }
 
   window.addEventListener('DOMContentLoaded', () => {
