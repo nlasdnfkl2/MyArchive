@@ -565,6 +565,7 @@ function mountPreClickStartScreen(onStartBoot) {
   document.getElementById('fullscreen-crt-static-overlay')?.remove();
 
   if (window.__BOOT_STOP_AT_BIOS === true) {
+    try { window.hideAllSkipButtons?.(); } catch {}
     if (typeof window.__showBiosOnlyAndHaltAfterBios === 'function') {
       try { window.__showBiosOnlyAndHaltAfterBios(); } catch {}
     } else if (typeof window.__enterBiosOnlyMode === 'function') {
