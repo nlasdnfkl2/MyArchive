@@ -1,10 +1,10 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — 3D CRT Animation, BIOS POST, Splash & Text SETUP
-// Policy: Top-Corner Skip + ESC Skip + Stop At BIOS (Block Post-BIOS)
+// Policy: Top-Left Skip + Hide Skip On BIOS + Stop At BIOS (Block Post-BIOS)
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootAnimation = 'v2026.12.08-stop-at-bios-unified-skip';
+window.__MOD_VERSIONS.bootAnimation = 'v2026.12.08-bios-anim-topleft-skip-fixed';
 
 const ANIM_SETUP_KEY = 'myarchive95_setup_v1';
 const DEFAULT_ANIM_SETUP = { resolution: '100', theme: 'theme-teal', crt: true, sound: true };
@@ -74,33 +74,78 @@ function stopBootMusicAfterBios() {
   } catch {}
 }
 
+function hideAllSkipButtons() {
+  const unifiedBtn = document.getElementById(UNIFIED_SKIP_ID);
+  if (unifiedBtn) {
+    unifiedBtn.style.setProperty('display', 'none', 'important');
+  }
+  document.querySelectorAll('button, [role="button"], a').forEach((el) => {
+    if (!el || el.id === UNIFIED_SKIP_ID) return;
+    const txt = (el.textContent || '').trim().toUpperCase();
+    if (txt.includes('SKIP TO BIOS')) {
+      el.style.setProperty('display', 'none', 'important');
+    }
+  });
+}
+
+function hideLegacySkipButtonsKeepUnified() {
+  document.querySelectorAll('button, [role="button"], a').forEach((el) => {
+    if (!el || el.id === UNIFIED_SKIP_ID) return;
+    const txt = (el.textContent || '').trim().toUpperCase();
+    if (txt.includes('SKIP TO BIOS')) {
+      el.style.setProperty('display', 'none', 'important');
+    }
+  });
+}
+
+function isBiosVisibleNow() {
+  const biosEl = document.getElementById('boot-stage-bios');
+  if (!biosEl) return false;
+  const st = window.getComputedStyle(biosEl);
+  if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+  const rect = biosEl.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
 function triggerAnimSkipToBios() {
   window.__BOOT_STOP_AT_BIOS = true;
-  if (typeof window.__skipBootFrontEndToLogin === 'function') {
-    window.__skipBootFrontEndToLogin();
-  } else if (typeof window.__showBiosOnlyAndHaltAfterBios === 'function') {
-    window.__showBiosOnlyAndHaltAfterBios();
-  }
+  document.getElementById('retro-3d-crt-stage')?.remove();
+  document.getElementById('brutal-js-preloader')?.remove();
+  document.getElementById('brutal-tape-spine-gate')?.remove();
+
+  const state = window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: 0, timers: [] });
+  state.bootSeqId = (state.bootSeqId || 0) + 1;
+  runBiosPostSequenceOnly(state.bootSeqId, state);
 }
 
 function ensureUnifiedTopSkipButtonForAnim() {
-  if (window.__ARCHIVE_LOGGED_IN || document.getElementById(UNIFIED_SKIP_ID)) return;
-  const parent = document.body || document.documentElement;
-  if (!parent) return;
+  hideLegacySkipButtonsKeepUnified();
 
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.id = UNIFIED_SKIP_ID;
-  btn.textContent = 'SKIP TO BIOS >> [ESC]';
-  btn.title = '부팅 스킵 후 BIOS 화면으로 이동 (ESC)';
+  if (window.__ARCHIVE_LOGGED_IN || isBiosVisibleNow()) {
+    hideAllSkipButtons();
+    return;
+  }
+
+  let btn = document.getElementById(UNIFIED_SKIP_ID);
+  if (!btn) {
+    const parent = document.body || document.documentElement;
+    if (!parent) return;
+
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = UNIFIED_SKIP_ID;
+    btn.textContent = 'SKIP TO BIOS >> [ESC]';
+    btn.title = '부팅 스킵 후 BIOS 화면으로 이동 (ESC)';
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      triggerAnimSkipToBios();
+    });
+    parent.appendChild(btn);
+  }
+
   btn.style.cssText =
-    'position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:2147483647;background:#ffe600;color:#111111;border:3px solid #111111;box-shadow:4px 4px 0 #111111;padding:6px 12px;min-height:36px;font-family:"DungGeunMo","Galmuri11","Fixedsys",monospace;font-size:12px;font-weight:900;cursor:pointer;';
-  btn.addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    triggerAnimSkipToBios();
-  });
-  parent.appendChild(btn);
+    'position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:auto;bottom:auto;z-index:2147483647;background:#ffe600;color:#111111;border:3px solid #111111;box-shadow:4px 4px 0 #111111;padding:6px 12px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;font-family:"DungGeunMo","Galmuri11","Fixedsys",monospace;font-size:12px;font-weight:900;cursor:pointer;';
 }
 
 function ensureSetupOverlayResponsiveStyle() {
@@ -839,21 +884,30 @@ function ensureBiosStageDom(overlay) {
 function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
   if (window.__BOOT_SKIP_TO_DESKTOP === true) return;
   window.__BOOT_STOP_AT_BIOS = true;
-  ensureUnifiedTopSkipButtonForAnim();
+
+  // BIOS 화면 진입 시 스킵 버튼 숨김
+  hideAllSkipButtons();
 
   const state = bootState || window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: seqId || 1, timers: [] });
   const activeSeqId = typeof seqId === 'number' ? seqId : (state.bootSeqId || 1);
   state.bootSeqId = activeSeqId;
   state.stage = 'bios';
+  state.biosBeepPlayed = false;
 
   triggerForwardMusicFor3dAnimation();
 
   const overlay = document.getElementById('os-boot-overlay');
-  if (overlay) overlay.style.display = 'flex';
+  if (overlay) {
+    overlay.style.display = 'flex';
+    overlay.style.visibility = 'visible';
+    overlay.style.opacity = '1';
+  }
 
   const biosEl = ensureBiosStageDom(overlay);
   if (biosEl) {
     biosEl.style.display = 'flex';
+    biosEl.style.visibility = 'visible';
+    biosEl.style.opacity = '1';
     biosEl.hidden = false;
   }
 
@@ -865,18 +919,22 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
   applyRetroBiosViewportStyle(biosEl);
   triggerCrtPowerOnFlash(biosEl);
 
-  const ramEl = document.getElementById('bios-ram-count');
-  const logEl = document.getElementById('bios-log-lines');
-  const syncBadge = document.getElementById('bios-sync-badge');
+  const ramEl = biosEl?.querySelector('#bios-ram-count') || document.getElementById('bios-ram-count');
+  const logEl = biosEl?.querySelector('#bios-log-lines') || document.getElementById('bios-log-lines');
+  const syncBadge = biosEl?.querySelector('#bios-sync-badge') || document.getElementById('bios-sync-badge');
   if (logEl) logEl.innerHTML = '';
   if (ramEl) ramEl.textContent = '640';
+  if (syncBadge) {
+    syncBadge.textContent = 'ARCHIVE HOST: MEMORY TEST';
+    syncBadge.style.color = '#7cd4ff';
+  }
 
   if (state.ramInterval) { clearInterval(state.ramInterval); state.ramInterval = null; }
   if (Array.isArray(state.timers)) { state.timers.forEach(clearTimeout); state.timers = []; }
   else { state.timers = []; }
 
-  // BIOS 이후 단계(splash/login)로 넘어가지 않도록 차단
   const setStageSafe = (nextStage) => {
+    hideAllSkipButtons();
     if (window.__BOOT_STOP_AT_BIOS === true && nextStage !== 'bios') {
       state.stage = 'bios';
       if (biosEl) biosEl.style.display = 'flex';
@@ -950,8 +1008,29 @@ if (typeof window.startBiosBootSequence !== 'function') {
   };
 }
 
+// 전역 ESC 리스너 (프리로더/3D CRT/SETUP 중 언제든 BIOS POST 애니메이션으로 직행)
+if (!window.__BOOT_ANIM_ESC_BOUND) {
+  window.__BOOT_ANIM_ESC_BOUND = true;
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      if (document.getElementById('bios-text-setup-overlay')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      triggerAnimSkipToBios();
+    }
+  }, true);
+}
+
+// 초기 진입 시 왼쪽 상단 스킵 버튼 확보
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => ensureUnifiedTopSkipButtonForAnim(), { once: true });
+} else {
+  ensureUnifiedTopSkipButtonForAnim();
+}
+
 Object.assign(window, {
   loadInitialSetup, applyInitialSetupToSystem, openInitialSetupScreen, triggerCrtPowerOnFlash,
   applyRetroBiosViewportStyle, play3dCrtMonitorAnimation, playBiosPostBeep, playDriveSeekTick,
-  playWin95StartupSound, runBiosPostSequenceOnly, stopBootMusicAfterBios
+  playWin95StartupSound, runBiosPostSequenceOnly, stopBootMusicAfterBios,
+  triggerAnimSkipToBios, hideAllSkipButtons
 });
