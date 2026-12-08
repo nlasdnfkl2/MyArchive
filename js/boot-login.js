@@ -12,7 +12,7 @@ const LOGIN_RESPONSIVE_STYLE_ID = 'myarchive95-login-responsive-style';
 const AVATAR_POPUP_ID = 'win95-avatar-picker-popup';
 
 if (typeof window.__BOOT_STOP_AT_BIOS !== 'boolean') {
-  window.__BOOT_STOP_AT_BIOS = true;
+  window.__BOOT_STOP_AT_BIOS = false;
 }
 
 let activeAvatarPickerCtx = null;
