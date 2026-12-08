@@ -5,7 +5,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootController = 'v2026.12.08-bios-anim-topleft-skip-fixed';
+  window.__MOD_VERSIONS.bootController = 'v2026.12.08-bios-mobile-sync-fixed';
 
   const SETUP_STORAGE_KEY = 'myarchive95_setup_v1';
   const RESPONSIVE_STYLE_ID = 'myarchive95-responsive-guard-style';
@@ -34,6 +34,7 @@
   let __continueToBiosFn = null;
   let __preloadWatcherTimer = null;
   let __noPreloaderFallbackTimer = null;
+  let __biosObserverAttached = false;
 
   function applyResponsiveViewportGuard() {
     if (document.getElementById(RESPONSIVE_STYLE_ID)) return;
@@ -79,7 +80,6 @@
         box-shadow: 2px 2px 0 #111111;
       }
       #os-boot-overlay,
-      #boot-stage-bios,
       #boot-stage-splash,
       #boot-stage-login,
       #bios-text-setup-overlay,
@@ -88,6 +88,12 @@
         overflow-y: auto;
         overflow-x: hidden;
         -webkit-overflow-scrolling: touch;
+      }
+      #boot-stage-bios {
+        width: 100%;
+        height: 100%;
+        max-width: 100vw;
+        overflow: hidden;
       }
       #boot-stage-bios pre,
       #boot-stage-bios .bios-screen,
@@ -129,12 +135,18 @@
       @media (max-width: 768px) {
         #os-boot-overlay {
           align-items: flex-start !important;
-          padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+          padding: 0 !important;
+        }
+        #boot-stage-bios {
+          padding: 0 !important;
+          width: 100% !important;
+          height: 100% !important;
+          min-height: 100% !important;
+          overflow: hidden !important;
         }
         #boot-stage-login,
-        #boot-stage-bios,
         #boot-stage-splash {
-          padding: 8px;
+          padding: max(10px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
           height: auto !important;
           min-height: 100% !important;
           align-items: flex-start !important;
@@ -177,10 +189,6 @@
         }
         .win95-logon-actions button {
           width: 100%;
-        }
-        #boot-stage-bios {
-          font-size: 11px !important;
-          line-height: 1.35 !important;
         }
       }
       @media (max-height: 620px) and (orientation: landscape) {
@@ -265,11 +273,15 @@
 
   function hideSkipButtonForBios() {
     const btn = document.getElementById(UNIFIED_SKIP_ID);
-    if (btn) {
+    if (btn && btn.style.display !== 'none') {
       btn.style.setProperty('display', 'none', 'important');
     }
     document.querySelectorAll('.boot-stage-skip-btn').forEach((el) => {
-      try { el.style.setProperty('display', 'none', 'important'); } catch {}
+      try {
+        if (el.style.display !== 'none') {
+          el.style.setProperty('display', 'none', 'important');
+        }
+      } catch {}
     });
   }
 
@@ -277,7 +289,12 @@
   function holdAtBiosScreenOnly(options = {}) {
     const startPostAnim = Boolean(options && options.startPostAnim);
     window.__BOOT_STOP_AT_BIOS = true;
-    clearAllBootTimers(!startPostAnim);
+    const state = window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: 0, timers: [] });
+    const biosAlreadyRunningOrDone = state.__biosPostStatus === 'running' || state.__biosPostStatus === 'completed';
+
+    if (!biosAlreadyRunningOrDone) {
+      clearAllBootTimers(!startPostAnim);
+    }
     stopBootMusicAfterBiosEnd();
     hideSkipButtonForBios();
 
@@ -311,8 +328,7 @@
       }
     });
 
-    if (startPostAnim && typeof window.runBiosPostSequenceOnly === 'function') {
-      const state = window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: 0, timers: [] });
+    if (startPostAnim && !biosAlreadyRunningOrDone && typeof window.runBiosPostSequenceOnly === 'function') {
       state.bootSeqId = (state.bootSeqId || 0) + 1;
       window.runBiosPostSequenceOnly(state.bootSeqId, state);
     }
@@ -323,6 +339,7 @@
     window.__BOOT_STOP_AT_BIOS = true;
     __waitBootStarted = true;
     __firstScreenMounted = true;
+    __postAnimSetupResumed = true;
     dismissPreClickStartScreen();
 
     ['brutal-tape-spine-gate', 'brutal-js-preloader', 'retro-3d-crt-stage', 'bios-text-setup-overlay', '.boot-stage-skip-btn'].forEach(sel => {
@@ -369,14 +386,9 @@
       });
       parent.appendChild(btn);
     }
-    btn.style.setProperty('position', 'fixed', 'important');
-    btn.style.setProperty('top', 'max(12px, env(safe-area-inset-top))', 'important');
-    btn.style.setProperty('left', 'max(12px, env(safe-area-inset-left))', 'important');
-    btn.style.setProperty('right', 'auto', 'important');
-    btn.style.setProperty('bottom', 'auto', 'important');
-    btn.style.setProperty('display', 'inline-flex', 'important');
-    btn.style.setProperty('align-items', 'center', 'important');
-    btn.style.setProperty('justify-content', 'center', 'important');
+    if (btn.style.display === 'none') {
+      btn.style.setProperty('display', 'inline-flex', 'important');
+    }
   }
 
   function isElementVisible(el) {
@@ -389,7 +401,6 @@
 
   function observeBiosEndAppearance() {
     const checkStages = () => {
-      syncViewportLayoutMetrics();
       ensureUnifiedTopSkipButton();
       if (window.__BOOT_STOP_AT_BIOS === true) {
         const splashStage = document.getElementById('boot-stage-splash');
@@ -407,8 +418,10 @@
 
     checkStages();
 
-    const targetRoot = document.getElementById('os-boot-overlay') || document.body || document.documentElement;
-    if (!targetRoot || typeof MutationObserver !== 'function') return;
+    if (__biosObserverAttached || typeof MutationObserver !== 'function') return;
+    const targetRoot = document.getElementById('os-boot-overlay');
+    if (!targetRoot) return;
+    __biosObserverAttached = true;
 
     const observer = new MutationObserver(() => {
       checkStages();
@@ -482,10 +495,8 @@
       });
 
       observer.observe(document.body || document.documentElement, {
-        attributes: true,
         childList: true,
-        subtree: true,
-        attributeFilter: ['style', 'class', 'hidden']
+        subtree: true
       });
     }
   }
