@@ -1,11 +1,11 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Boot Lifecycle Controller (Stage Flow)
-// Policy: Top-Corner Skip + ESC Skip + Stop At BIOS (Block Post-BIOS)
+// Policy: Top-Left Skip + Hide Skip On BIOS + Stop At BIOS (Block Post-BIOS)
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootController = 'v2026.12.08-stop-at-bios-unified-skip';
+  window.__MOD_VERSIONS.bootController = 'v2026.12.08-bios-anim-topleft-skip-fixed';
 
   const SETUP_STORAGE_KEY = 'myarchive95_setup_v1';
   const RESPONSIVE_STYLE_ID = 'myarchive95-responsive-guard-style';
@@ -54,7 +54,9 @@
       #${UNIFIED_SKIP_ID} {
         position: fixed;
         top: max(12px, env(safe-area-inset-top));
-        right: max(12px, env(safe-area-inset-right));
+        left: max(12px, env(safe-area-inset-left));
+        right: auto;
+        bottom: auto;
         z-index: 2147483647;
         background: #ffe600;
         color: #111111;
@@ -243,11 +245,13 @@
     } catch {}
   }
 
-  function clearAllBootTimers() {
+  function clearAllBootTimers(bumpSeq = true) {
     clearPreloadWatchTimers();
     const state = window.__ARCHIVE_BOOT_STATE;
     if (state) {
-      state.bootSeqId = (state.bootSeqId || 0) + 1;
+      if (bumpSeq) {
+        state.bootSeqId = (state.bootSeqId || 0) + 1;
+      }
       if (state.ramInterval) {
         clearInterval(state.ramInterval);
         state.ramInterval = null;
@@ -259,11 +263,23 @@
     }
   }
 
+  function hideSkipButtonForBios() {
+    const btn = document.getElementById(UNIFIED_SKIP_ID);
+    if (btn) {
+      btn.style.setProperty('display', 'none', 'important');
+    }
+    document.querySelectorAll('.boot-stage-skip-btn').forEach((el) => {
+      try { el.style.setProperty('display', 'none', 'important'); } catch {}
+    });
+  }
+
   // BIOS 화면까지만 노출하고 이후 단계(splash/login/desktop)로 진행되지 않도록 고정
-  function holdAtBiosScreenOnly() {
+  function holdAtBiosScreenOnly(options = {}) {
+    const startPostAnim = Boolean(options && options.startPostAnim);
     window.__BOOT_STOP_AT_BIOS = true;
-    clearAllBootTimers();
+    clearAllBootTimers(!startPostAnim);
     stopBootMusicAfterBiosEnd();
+    hideSkipButtonForBios();
 
     if (!document.getElementById('os-boot-overlay') && typeof window.mountArchiveShell === 'function') {
       try { window.mountArchiveShell(); } catch {}
@@ -294,6 +310,12 @@
         el.classList.remove('active', 'is-active');
       }
     });
+
+    if (startPostAnim && typeof window.runBiosPostSequenceOnly === 'function') {
+      const state = window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: 0, timers: [] });
+      state.bootSeqId = (state.bootSeqId || 0) + 1;
+      window.runBiosPostSequenceOnly(state.bootSeqId, state);
+    }
   }
 
   function skipToBiosAndStop() {
@@ -309,32 +331,52 @@
       });
     });
 
-    holdAtBiosScreenOnly();
+    holdAtBiosScreenOnly({ startPostAnim: true });
   }
 
   window.__skipBootFrontEndToLogin = skipToBiosAndStop;
-  window.__enterBiosOnlyMode = holdAtBiosScreenOnly;
+  window.__enterBiosOnlyMode = () => holdAtBiosScreenOnly({ startPostAnim: true });
+
+  function isBiosStageActive() {
+    const biosEl = document.getElementById('boot-stage-bios');
+    if (!biosEl) return false;
+    const st = window.getComputedStyle ? window.getComputedStyle(biosEl) : null;
+    if (biosEl.style.display === 'none' || biosEl.hidden) return false;
+    if (st && (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0)) return false;
+    const rect = biosEl.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
 
   function ensureUnifiedTopSkipButton() {
-    if (window.__ARCHIVE_LOGGED_IN) {
-      document.getElementById(UNIFIED_SKIP_ID)?.remove();
+    if (window.__ARCHIVE_LOGGED_IN || isBiosStageActive()) {
+      hideSkipButtonForBios();
       return;
     }
-    if (document.getElementById(UNIFIED_SKIP_ID)) return;
-    const parent = document.body || document.documentElement;
-    if (!parent) return;
+    let btn = document.getElementById(UNIFIED_SKIP_ID);
+    if (!btn) {
+      const parent = document.body || document.documentElement;
+      if (!parent) return;
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = UNIFIED_SKIP_ID;
-    btn.textContent = 'SKIP TO BIOS >> [ESC]';
-    btn.title = '부팅 애니메이션 스킵 후 BIOS 화면으로 이동 (ESC)';
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      skipToBiosAndStop();
-    });
-    parent.appendChild(btn);
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = UNIFIED_SKIP_ID;
+      btn.textContent = 'SKIP TO BIOS >> [ESC]';
+      btn.title = '부팅 애니메이션 스킵 후 BIOS 화면으로 이동 (ESC)';
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        skipToBiosAndStop();
+      });
+      parent.appendChild(btn);
+    }
+    btn.style.setProperty('position', 'fixed', 'important');
+    btn.style.setProperty('top', 'max(12px, env(safe-area-inset-top))', 'important');
+    btn.style.setProperty('left', 'max(12px, env(safe-area-inset-left))', 'important');
+    btn.style.setProperty('right', 'auto', 'important');
+    btn.style.setProperty('bottom', 'auto', 'important');
+    btn.style.setProperty('display', 'inline-flex', 'important');
+    btn.style.setProperty('align-items', 'center', 'important');
+    btn.style.setProperty('justify-content', 'center', 'important');
   }
 
   function isElementVisible(el) {
@@ -418,7 +460,7 @@
     if (typeof fn === 'function') {
       return fn();
     }
-    holdAtBiosScreenOnly();
+    holdAtBiosScreenOnly({ startPostAnim: true });
   }
 
   window.__onInitialSetupComplete = proceedToBiosAfterSetup;
@@ -493,7 +535,7 @@
     if (typeof window.__origStartBiosBootSequence === 'function') {
       return window.__origStartBiosBootSequence(bootOpts);
     }
-    holdAtBiosScreenOnly();
+    holdAtBiosScreenOnly({ startPostAnim: true });
   }
 
   window.__enterBootAfterStartClick = enterBootAfterStartClick;
@@ -582,12 +624,11 @@
       };
     }
 
-    // BIOS 이후 splash 단계로 넘어가는 동작 차단 (window.__BOOT_STOP_AT_BIOS === true일 때)
     if (typeof window.skipBiosPostToSplash === 'function' && !window.skipBiosPostToSplash.__biosAudioHooked) {
       const origSkip = window.skipBiosPostToSplash;
       const wrappedSkip = function () {
         if (window.__BOOT_STOP_AT_BIOS === true) {
-          holdAtBiosScreenOnly();
+          holdAtBiosScreenOnly({ startPostAnim: false });
           return;
         }
         stopBootMusicAfterBiosEnd();
@@ -631,7 +672,6 @@
   }
 
   function bindBiosAdvanceFallback() {
-    // BIOS 화면에서 임의 키/클릭으로 splash/login 단계로 넘어가지 않도록 차단
     window.__biosAdvanceBound = true;
   }
 
@@ -648,7 +688,7 @@
   if (typeof window.openAccountSettingsModal !== 'function') {
     window.openAccountSettingsModal = function () {
       if (window.__BOOT_STOP_AT_BIOS === true && !window.__ARCHIVE_LOGGED_IN) {
-        holdAtBiosScreenOnly();
+        holdAtBiosScreenOnly({ startPostAnim: false });
         return;
       }
       const loginStage = document.getElementById('boot-stage-login');
