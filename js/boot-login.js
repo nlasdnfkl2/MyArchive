@@ -4,7 +4,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootLogin = 'v2026.12.08-stop-at-bios-guarded';
+window.__MOD_VERSIONS.bootLogin = 'v2026.12.08-stop-at-bios-guarded-full';
 
 const SESSION_USER_KEY = 'myarchive95_current_user_v2';
 const USERS_CACHE_KEY = 'myarchive95_users_cache_v2';
@@ -316,6 +316,18 @@ function waitUntilPreloaderDone() {
         resolve();
       }
     }, 80);
+  });
+}
+
+function hideSkipControlsOnBios() {
+  if (window.__ARCHIVE_LOGGED_IN) return;
+  try { window.hideAllSkipButtons?.(); } catch {}
+  const skipBtn = document.getElementById('os-unified-skip-btn');
+  if (skipBtn) {
+    skipBtn.style.setProperty('display', 'none', 'important');
+  }
+  document.querySelectorAll('.boot-stage-skip-btn').forEach(el => {
+    try { el.style.setProperty('display', 'none', 'important'); } catch {}
   });
 }
 
@@ -1130,6 +1142,11 @@ function setBootStage(stageName) {
   }
   clearBootTimers();
   bootState.stage = effectiveStage;
+
+  if (effectiveStage === 'bios' && !window.__ARCHIVE_LOGGED_IN) {
+    hideSkipControlsOnBios();
+  }
+
   const overlay = document.getElementById('os-boot-overlay');
   const biosEl = document.getElementById('boot-stage-bios');
   const splashEl = document.getElementById('boot-stage-splash');
@@ -1149,10 +1166,17 @@ function setBootStage(stageName) {
     overlay.style.justifyContent = 'center';
   }
 
-  if (biosEl) biosEl.style.display = effectiveStage === 'bios' ? 'flex' : 'none';
-  if (splashEl) splashEl.style.display = effectiveStage === 'splash' ? 'flex' : 'none';
+  if (biosEl) {
+    biosEl.style.display = effectiveStage === 'bios' ? 'flex' : 'none';
+    biosEl.style.visibility = effectiveStage === 'bios' ? 'visible' : 'hidden';
+  }
+  if (splashEl) {
+    splashEl.style.display = effectiveStage === 'splash' ? 'flex' : 'none';
+    splashEl.style.visibility = effectiveStage === 'splash' ? 'visible' : 'hidden';
+  }
   if (loginEl) {
     loginEl.style.display = effectiveStage === 'login' ? 'flex' : 'none';
+    loginEl.style.visibility = effectiveStage === 'login' ? 'visible' : 'hidden';
     if (effectiveStage === 'login') {
       loginEl.style.width = '100%';
       loginEl.style.height = 'auto';
