@@ -4,7 +4,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootAnimation = 'v2026.12.08-bios-anim-topleft-skip-fixed';
+window.__MOD_VERSIONS.bootAnimation = 'v2026.12.08-setup-mobile-fullscreen-fixed';
 
 const ANIM_SETUP_KEY = 'myarchive95_setup_v1';
 const DEFAULT_ANIM_SETUP = { resolution: '100', theme: 'theme-teal', crt: true, sound: true };
@@ -17,6 +17,16 @@ window.mountPreClickStartScreen = function () {};
 window.__ARCHIVE_GATE_DISMISSED = true;
 if (typeof window.__BOOT_STOP_AT_BIOS !== 'boolean') {
   window.__BOOT_STOP_AT_BIOS = true;
+}
+
+function syncAnimViewportHeight() {
+  const vv = window.visualViewport;
+  const vh = vv && typeof vv.height === 'number' && vv.height > 0
+    ? Math.round(vv.height)
+    : window.innerHeight;
+  if (vh > 0) {
+    document.documentElement.style.setProperty('--anim-app-vh', `${vh}px`);
+  }
 }
 
 function animSafeEsc(str) {
@@ -149,6 +159,7 @@ function ensureUnifiedTopSkipButtonForAnim() {
 }
 
 function ensureSetupOverlayResponsiveStyle() {
+  syncAnimViewportHeight();
   if (document.getElementById(SETUP_RESPONSIVE_STYLE_ID)) return;
   const parent = document.head || document.documentElement;
   if (!parent) return;
@@ -159,22 +170,30 @@ function ensureSetupOverlayResponsiveStyle() {
     #bios-text-setup-overlay {
       position: fixed;
       inset: 0;
+      width: 100vw;
+      max-width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      min-height: var(--anim-app-vh, 100vh);
       z-index: 999999;
       background: #000080;
       color: #ffffff;
       font-family: "DungGeunMo","Galmuri11","Fixedsys",monospace;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      padding: calc(max(12px, env(safe-area-inset-top)) + 44px) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
       box-sizing: border-box;
       user-select: none;
       overflow-y: auto;
+      overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
     }
     #bios-text-setup-overlay .bios-setup-box {
       width: 100%;
       max-width: 680px;
+      min-width: 0;
       border: 2px solid #ffffff;
       outline: 2px solid #000080;
       background: #000080;
@@ -182,26 +201,52 @@ function ensureSetupOverlayResponsiveStyle() {
       display: flex;
       flex-direction: column;
       box-sizing: border-box;
-      margin: auto;
+      margin: 0 auto;
+      flex-shrink: 0;
+    }
+    #bios-text-setup-overlay .bios-setup-header {
+      background: #c0c0c0;
+      color: #000080;
+      padding: 6px 10px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 2px solid #ffffff;
+    }
+    #bios-text-setup-overlay .bios-setup-mode-tag {
+      flex-shrink: 0;
+      font-size: 0.82rem;
     }
     #bios-text-setup-overlay .bios-setup-body {
       padding: 14px 16px;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      font-size: 0.86rem;
+      font-size: 0.88rem;
+      min-width: 0;
+    }
+    #bios-text-setup-overlay .bios-setup-desc {
+      color: #ffff55;
+      line-height: 1.5;
+      word-break: keep-all;
     }
     #bios-text-setup-overlay .bios-setup-grid {
       border: 1px solid #80bfff;
       padding: 12px;
       display: grid;
       gap: 10px;
+      min-width: 0;
     }
     #bios-text-setup-overlay .bios-setup-row {
       display: grid;
-      grid-template-columns: 150px minmax(0, 1fr);
+      grid-template-columns: 155px minmax(0, 1fr);
       align-items: center;
       gap: 8px;
+      min-width: 0;
     }
     #bios-text-setup-overlay .bios-setup-label {
       color: #00ffff;
@@ -213,20 +258,21 @@ function ensureSetupOverlayResponsiveStyle() {
       border: 1px solid #80bfff;
       padding: 6px 8px;
       font-family: inherit;
-      font-size: 0.84rem;
+      font-size: 0.86rem;
       width: 100%;
+      max-width: 100%;
       min-width: 0;
-      min-height: 36px;
+      min-height: 38px;
       box-sizing: border-box;
     }
     #bios-text-setup-overlay .bios-setup-footer {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
       color: #c0c0c0;
-      font-size: 0.78rem;
+      font-size: 0.8rem;
     }
     #bios-text-setup-overlay .bios-setup-actions {
       display: flex;
@@ -234,29 +280,54 @@ function ensureSetupOverlayResponsiveStyle() {
       flex-wrap: wrap;
     }
     #bios-text-setup-overlay .bios-setup-actions button {
-      min-height: 36px;
+      min-height: 38px;
       cursor: pointer;
       font-family: inherit;
       font-weight: 700;
+      touch-action: manipulation;
     }
-    @media (max-width: 600px) {
+    @media (max-width: 640px), (max-height: 560px) {
       #bios-text-setup-overlay {
-        align-items: flex-start;
-        padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        justify-content: flex-start;
+        padding: calc(max(10px, env(safe-area-inset-top)) + 44px) max(10px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      }
+      #bios-text-setup-overlay .bios-setup-box {
+        box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
+      }
+      #bios-text-setup-overlay .bios-setup-header {
+        font-size: 0.82rem;
+        padding: 6px 8px;
       }
       #bios-text-setup-overlay .bios-setup-body {
         padding: 12px;
-        font-size: 0.82rem;
+        gap: 10px;
+        font-size: 0.84rem;
+      }
+      #bios-text-setup-overlay .bios-setup-grid {
+        padding: 10px;
+        gap: 10px;
       }
       #bios-text-setup-overlay .bios-setup-row {
         grid-template-columns: 1fr;
-        gap: 4px;
+        gap: 5px;
+      }
+      #bios-text-setup-overlay .bios-setup-select {
+        font-size: 16px;
+        min-height: 42px;
+        padding: 8px 10px;
+      }
+      #bios-text-setup-overlay .bios-setup-footer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
       }
       #bios-text-setup-overlay .bios-setup-actions {
         width: 100%;
       }
       #bios-text-setup-overlay .bios-setup-actions button {
-        flex: 1 1 0;
+        flex: 1 1 130px;
+        min-height: 42px;
+        font-size: 0.88rem;
       }
     }
   `;
@@ -333,14 +404,18 @@ function openInitialSetupScreen(forceOpen = false, onCompleteCallback = null) {
 
   const overlay = document.createElement('div');
   overlay.id = 'bios-text-setup-overlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', 'MY-ARCHIVE 95 SYSTEM SETUP UTILITY');
 
   overlay.innerHTML = `
     <div class="bios-setup-box">
-      <div style="background:#c0c0c0;color:#000080;padding:4px 10px;font-weight:700;font-size:0.9rem;display:flex;justify-content:space-between;gap:8px;">
-        <span>MY-ARCHIVE 95 SYSTEM SETUP UTILITY v1.0</span><span>[TEXT MODE]</span>
+      <div class="bios-setup-header">
+        <span>MY-ARCHIVE 95 SYSTEM SETUP UTILITY v1.0</span>
+        <span class="bios-setup-mode-tag">[TEXT MODE]</span>
       </div>
       <div class="bios-setup-body">
-        <div style="color:#ffff55;line-height:1.45;">최초 실행 환경설정입니다. 원하는 표시 및 사운드 옵션을 선택한 뒤<br>[저장 및 부팅]을 누르십시오. (설정은 브라우저에 저장됩니다)</div>
+        <div class="bios-setup-desc">최초 실행 환경설정입니다. 원하는 표시 및 사운드 옵션을 선택한 뒤 [저장 및 부팅]을 누르십시오. (설정은 브라우저에 저장됩니다)</div>
         <div class="bios-setup-grid">
           <div class="bios-setup-row"><label for="setup-res-select" class="bios-setup-label">1. 화면 해상도</label><select id="setup-res-select" class="bios-setup-select"><option value="90" ${current.resolution === '90' ? 'selected' : ''}>COMPACT (90% / 13px)</option><option value="100" ${current.resolution === '100' ? 'selected' : ''}>STANDARD (100% / 14px - 기본)</option><option value="110" ${current.resolution === '110' ? 'selected' : ''}>LARGE (110% / 15px)</option></select></div>
           <div class="bios-setup-row"><label for="setup-theme-select" class="bios-setup-label">2. 바탕화면 테마</label><select id="setup-theme-select" class="bios-setup-select"><option value="theme-teal" ${current.theme === 'theme-teal' ? 'selected' : ''}>WIN95 TEAL (#008080 - 기본)</option><option value="theme-navy" ${current.theme === 'theme-navy' ? 'selected' : ''}>DEEP NAVY (#102542)</option><option value="theme-olive" ${current.theme === 'theme-olive' ? 'selected' : ''}>MILITARY OLIVE (#3B5323)</option><option value="theme-plum" ${current.theme === 'theme-plum' ? 'selected' : ''}>RETRO PLUM (#4A2545)</option><option value="theme-brick" ${current.theme === 'theme-brick' ? 'selected' : ''}>BRICK WALL PATTERN</option><option value="theme-matrix" ${current.theme === 'theme-matrix' ? 'selected' : ''}>MATRIX TERMINAL GRID</option><option value="theme-grid" ${current.theme === 'theme-grid' ? 'selected' : ''}>DRAFTING PAPER GRID</option></select></div>
@@ -358,6 +433,7 @@ function openInitialSetupScreen(forceOpen = false, onCompleteCallback = null) {
     </div>`;
 
   document.body.appendChild(overlay);
+  overlay.scrollTop = 0;
 
   const readFormValues = () => ({
     resolution: document.getElementById('setup-res-select')?.value || '100',
@@ -366,14 +442,19 @@ function openInitialSetupScreen(forceOpen = false, onCompleteCallback = null) {
     sound: (document.getElementById('setup-sound-select')?.value || 'on') === 'on'
   });
 
+  let setupFinalized = false;
   const finalizeSetup = (cfgToSave, isEscSkip = false) => {
+    if (setupFinalized) return;
+    setupFinalized = true;
     window.removeEventListener('keydown', onSetupKeyDown, true);
     applyInitialSetupToSystem(cfgToSave);
-    overlay.remove();
     if (isEscSkip) {
+      window.__onInitialSetupComplete = null;
+      overlay.remove();
       triggerAnimSkipToBios();
       return;
     }
+    overlay.remove();
     runNextAfterSetup();
   };
 
@@ -1021,10 +1102,20 @@ if (!window.__BOOT_ANIM_ESC_BOUND) {
   }, true);
 }
 
+window.addEventListener('resize', syncAnimViewportHeight, { passive: true });
+window.addEventListener('orientationchange', syncAnimViewportHeight, { passive: true });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncAnimViewportHeight, { passive: true });
+}
+
 // 초기 진입 시 왼쪽 상단 스킵 버튼 확보
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => ensureUnifiedTopSkipButtonForAnim(), { once: true });
+  document.addEventListener('DOMContentLoaded', () => {
+    syncAnimViewportHeight();
+    ensureUnifiedTopSkipButtonForAnim();
+  }, { once: true });
 } else {
+  syncAnimViewportHeight();
   ensureUnifiedTopSkipButtonForAnim();
 }
 
