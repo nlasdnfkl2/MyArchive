@@ -4,7 +4,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootWait = 'v2026.12.08-bios-stop-safe';
+window.__MOD_VERSIONS.bootWait = 'v2026.12.08-bios-stop-safe-v2';
 
 const WAIT_SETUP_KEY = 'myarchive95_setup_v1';
 
@@ -140,7 +140,7 @@ function resolveForwardBufferAsync(ctx) {
 
 function startForwardNostalgicLoop() {
   stopPreClickWaitAudio();
-  if (window.__BOOT_STOP_AT_BIOS === true || window.__BOOT_SKIP_TO_DESKTOP === true) return null;
+  if (window.__BOOT_SKIP_TO_DESKTOP === true || window.__ARCHIVE_LOGGED_IN) return null;
   if (!isWaitSoundEnabled() || !__waitScreenMounted) return null;
   try {
     const ctx = getWaitAudioContext();
@@ -557,28 +557,30 @@ function startFullScreenStaticEffect() {
 
 function mountPreClickStartScreen(onStartBoot) {
   __waitScreenMounted = false;
+  window.__ARCHIVE_GATE_DISMISSED = true;
   stopPreClickWaitAudio();
-  document.getElementById('pre-click-start-hit-layer')?.remove();
-  document.getElementById('pre-click-blurred-3d-crt')?.remove();
-  document.getElementById('brutal-wait-light-rays')?.remove();
-  document.getElementById('pre-click-noise-title-layer')?.remove();
-  document.getElementById('fullscreen-crt-static-overlay')?.remove();
 
-  if (window.__BOOT_STOP_AT_BIOS === true) {
-    try { window.hideAllSkipButtons?.(); } catch {}
-    if (typeof window.__showBiosOnlyAndHaltAfterBios === 'function') {
-      try { window.__showBiosOnlyAndHaltAfterBios(); } catch {}
-    } else if (typeof window.__enterBiosOnlyMode === 'function') {
-      try { window.__enterBiosOnlyMode(); } catch {}
-    }
+  [
+    'pre-click-start-screen',
+    'pre-click-start-hit-layer',
+    'pre-click-blurred-3d-crt',
+    'brutal-wait-light-rays',
+    'pre-click-noise-title-layer',
+    'fullscreen-crt-static-overlay'
+  ].forEach(id => document.getElementById(id)?.remove());
+
+  if (window.__ARCHIVE_LOGGED_IN) {
     return () => {};
   }
 
-  if (typeof onStartBoot === 'function') {
+  // 대기 화면 게이트만 우회하고 정상적인 부팅 흐름(3D CRT -> BIOS 1회 실행 후 정지)을 1회만 시작
+  if (typeof onStartBoot === 'function' && !mountPreClickStartScreen.__started) {
+    mountPreClickStartScreen.__started = true;
     try { onStartBoot(); } catch {}
   }
   return () => {};
 }
+mountPreClickStartScreen.__bypassed = true;
 
 Object.assign(window, {
   getWaitAudioContext, playButtonClickSound, startForwardNostalgicLoop,
