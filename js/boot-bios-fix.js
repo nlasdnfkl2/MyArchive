@@ -4,12 +4,14 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootBiosFix = 'v2026.12.08-bios-anim-clean-skip-v2';
+  window.__MOD_VERSIONS.bootBiosFix = 'v2026.12.08-bios-anim-no-loop-v3';
 
   const SKIP_BTN_ID = 'os-unified-skip-btn';
   const LEGACY_SKIP_IDS = new Set(['bios-skip-to-bios-btn']);
   let biosAnimRunning = false;
+  let biosAnimCompleted = false;
   let biosAnimTimer = null;
+  let isSyncingUi = false;
 
   const BIOS_LOG_ENTRIES = [
     'Detecting Primary Master ... MY-ARCHIVE MULTI-USER DB',
@@ -46,21 +48,23 @@
       if (!el || el.id === SKIP_BTN_ID) return false;
       if (LEGACY_SKIP_IDS.has(el.id)) return true;
       const txt = (el.textContent || '').trim().toUpperCase();
-      return txt.includes('SKIP TO BIOS') || txt.includes('SKIP');
+      return txt.includes('SKIP TO BIOS') || txt === 'SKIP';
     });
   }
 
   function hideLegacySkipButtons() {
     findLegacySkipButtons().forEach(btn => {
-      btn.style.setProperty('display', 'none', 'important');
-      btn.style.setProperty('visibility', 'hidden', 'important');
-      btn.style.setProperty('pointer-events', 'none', 'important');
+      if (btn.style.display !== 'none') {
+        btn.style.setProperty('display', 'none', 'important');
+        btn.style.setProperty('visibility', 'hidden', 'important');
+        btn.style.setProperty('pointer-events', 'none', 'important');
+      }
     });
   }
 
   function hideUnifiedSkipButton() {
     const btn = document.getElementById(SKIP_BTN_ID);
-    if (btn) {
+    if (btn && btn.style.display !== 'none') {
       btn.style.setProperty('display', 'none', 'important');
     }
   }
@@ -94,6 +98,30 @@
     );
   }
 
+  function applyUnifiedSkipButtonBaseStyle(btn) {
+    if (!btn || btn.dataset.styled === '1') return;
+    btn.dataset.styled = '1';
+    btn.style.setProperty('position', 'fixed', 'important');
+    btn.style.setProperty('top', 'max(12px, env(safe-area-inset-top))', 'important');
+    btn.style.setProperty('left', 'max(12px, env(safe-area-inset-left))', 'important');
+    btn.style.setProperty('right', 'auto', 'important');
+    btn.style.setProperty('bottom', 'auto', 'important');
+    btn.style.setProperty('z-index', '2147483647', 'important');
+    btn.style.setProperty('padding', '6px 10px', 'important');
+    btn.style.setProperty('min-height', '34px', 'important');
+    btn.style.setProperty('background', '#ffff00', 'important');
+    btn.style.setProperty('color', '#111111', 'important');
+    btn.style.setProperty('border', '2px solid #111111', 'important');
+    btn.style.setProperty('box-shadow', '2px 2px 0 #111111', 'important');
+    btn.style.setProperty('font-family', "'Consolas', 'Courier New', monospace", 'important');
+    btn.style.setProperty('font-size', '12px', 'important');
+    btn.style.setProperty('font-weight', '900', 'important');
+    btn.style.setProperty('cursor', 'pointer', 'important');
+    btn.style.setProperty('line-height', '1.2', 'important');
+    btn.style.setProperty('align-items', 'center', 'important');
+    btn.style.setProperty('justify-content', 'center', 'important');
+  }
+
   function ensureSkipButton() {
     hideLegacySkipButtons();
 
@@ -120,32 +148,31 @@
       parent.appendChild(btn);
     }
 
-    btn.style.setProperty('position', 'fixed', 'important');
-    btn.style.setProperty('top', 'max(12px, env(safe-area-inset-top))', 'important');
-    btn.style.setProperty('left', 'max(12px, env(safe-area-inset-left))', 'important');
-    btn.style.setProperty('right', 'auto', 'important');
-    btn.style.setProperty('bottom', 'auto', 'important');
-    btn.style.setProperty('z-index', '2147483647', 'important');
-    btn.style.setProperty('padding', '6px 10px', 'important');
-    btn.style.setProperty('min-height', '34px', 'important');
-    btn.style.setProperty('background', '#ffff00', 'important');
-    btn.style.setProperty('color', '#111111', 'important');
-    btn.style.setProperty('border', '2px solid #111111', 'important');
-    btn.style.setProperty('box-shadow', '2px 2px 0 #111111', 'important');
-    btn.style.setProperty('font-family', "'Consolas', 'Courier New', monospace", 'important');
-    btn.style.setProperty('font-size', '12px', 'important');
-    btn.style.setProperty('font-weight', '900', 'important');
-    btn.style.setProperty('cursor', 'pointer', 'important');
-    btn.style.setProperty('line-height', '1.2', 'important');
-    btn.style.setProperty('display', 'inline-flex', 'important');
-    btn.style.setProperty('align-items', 'center', 'important');
-    btn.style.setProperty('justify-content', 'center', 'important');
+    applyUnifiedSkipButtonBaseStyle(btn);
+    if (btn.style.display !== 'inline-flex') {
+      btn.style.setProperty('display', 'inline-flex', 'important');
+    }
   }
 
   function stopBootAudioSafely() {
     try { window.stopPreClickWaitAudio?.(); } catch {}
     try { window.__stopBootForwardMusic?.(); } catch {}
     try { window.__stopWaitMusicForBios?.(); } catch {}
+  }
+
+  function cancelCompetingBiosTimers() {
+    const state = window.__ARCHIVE_BOOT_STATE;
+    if (!state) return;
+    state.bootSeqId = (state.bootSeqId || 0) + 1;
+    state.__biosPostStatus = 'running';
+    if (state.ramInterval) {
+      clearInterval(state.ramInterval);
+      state.ramInterval = null;
+    }
+    if (Array.isArray(state.timers)) {
+      state.timers.forEach(clearTimeout);
+      state.timers = [];
+    }
   }
 
   function forceHidePreloaders() {
@@ -158,9 +185,11 @@
     selectors.forEach(sel => {
       document.querySelectorAll(sel).forEach(el => {
         if (el.id === 'os-boot-overlay' || el.id === 'boot-stage-bios') return;
-        el.style.setProperty('display', 'none', 'important');
-        el.style.setProperty('visibility', 'hidden', 'important');
-        el.style.setProperty('opacity', '0', 'important');
+        if (el.style.display !== 'none') {
+          el.style.setProperty('display', 'none', 'important');
+          el.style.setProperty('visibility', 'hidden', 'important');
+          el.style.setProperty('opacity', '0', 'important');
+        }
       });
     });
   }
@@ -199,7 +228,7 @@
       biosEl.style.setProperty('opacity', '1', 'important');
     }
 
-    startBiosAnimation(true);
+    startBiosAnimation(!biosAnimRunning && !biosAnimCompleted);
     syncUiState();
   }
 
@@ -220,13 +249,26 @@
     const biosEl = document.getElementById('boot-stage-bios');
     if (!biosEl) return;
 
-    if (forceRestart && biosAnimTimer) {
-      clearInterval(biosAnimTimer);
-      biosAnimTimer = null;
+    if (forceRestart) {
+      if (biosAnimTimer) {
+        clearInterval(biosAnimTimer);
+        biosAnimTimer = null;
+      }
       biosAnimRunning = false;
+      biosAnimCompleted = false;
     }
 
-    if (biosAnimRunning) return;
+    // 이미 실행 중이거나 1회 완료된 경우 재시작(무한 반복) 차단
+    if (biosAnimRunning || biosAnimCompleted) return;
+
+    // boot-animation.js가 이미 BIOS POST를 실행 중이거나 완료한 경우 중복 실행 방지
+    const extState = window.__ARCHIVE_BOOT_STATE;
+    if (extState && (extState.__biosPostStatus === 'running' || extState.__biosPostStatus === 'completed')) {
+      biosAnimCompleted = true;
+      return;
+    }
+
+    cancelCompetingBiosTimers();
     biosAnimRunning = true;
 
     const ramEl = document.getElementById('bios-ram-count');
@@ -284,13 +326,23 @@
       clearInterval(biosAnimTimer);
       biosAnimTimer = null;
       biosAnimRunning = false;
+      biosAnimCompleted = true;
+      if (window.__ARCHIVE_BOOT_STATE) {
+        window.__ARCHIVE_BOOT_STATE.__biosPostStatus = 'completed';
+      }
     }, 85);
   }
 
   function syncUiState() {
-    ensureSkipButton();
-    if (isBiosStageActive()) {
-      startBiosAnimation(false);
+    if (isSyncingUi) return;
+    isSyncingUi = true;
+    try {
+      ensureSkipButton();
+      if (isBiosStageActive() && !biosAnimRunning && !biosAnimCompleted) {
+        startBiosAnimation(false);
+      }
+    } finally {
+      isSyncingUi = false;
     }
   }
 
@@ -324,7 +376,7 @@
       attributeFilter: ['style', 'class']
     });
 
-    setInterval(syncUiState, 200);
+    setInterval(syncUiState, 250);
   });
 
   window.BootBiosFix = {
