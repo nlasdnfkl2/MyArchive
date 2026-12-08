@@ -5,7 +5,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootController = 'v2026.12.08-bios-mobile-sync-fixed';
+  window.__MOD_VERSIONS.bootController = 'v2026.12.08-bios-single-run-sync';
 
   const SETUP_STORAGE_KEY = 'myarchive95_setup_v1';
   const RESPONSIVE_STYLE_ID = 'myarchive95-responsive-guard-style';
@@ -18,15 +18,20 @@
 
   if (typeof window.mountPreClickStartScreen !== 'function' || window.mountPreClickStartScreen.__bypassed !== true) {
     const bypassedMount = function (onStart) {
+      if (bypassedMount.__started) return () => {};
+      bypassedMount.__started = true;
       if (typeof onStart === 'function') {
         try { onStart(); } catch {}
       }
+      return () => {};
     };
     bypassedMount.__bypassed = true;
     window.mountPreClickStartScreen = bypassedMount;
   }
 
   let __waitBootStarted = false;
+  let __pendingBootStart = false;
+  let __pendingBootFallbackTimer = null;
   let __firstScreenMounted = false;
   let __stageMusicStopped = false;
   let __postAnimSetupShown = false;
@@ -35,6 +40,7 @@
   let __preloadWatcherTimer = null;
   let __noPreloaderFallbackTimer = null;
   let __biosObserverAttached = false;
+  let __isCheckingStages = false;
 
   function applyResponsiveViewportGuard() {
     if (document.getElementById(RESPONSIVE_STYLE_ID)) return;
@@ -227,7 +233,7 @@
   }
 
   function startForwardMusicSafely() {
-    if (window.__BOOT_SKIP_TO_DESKTOP === true) return;
+    if (window.__BOOT_SKIP_TO_DESKTOP === true || isBiosStageActive()) return;
     __stageMusicStopped = false;
     try {
       if (typeof window.__startForwardMusicFor3dAnimation === 'function') {
@@ -255,6 +261,10 @@
 
   function clearAllBootTimers(bumpSeq = true) {
     clearPreloadWatchTimers();
+    if (__pendingBootFallbackTimer) {
+      clearTimeout(__pendingBootFallbackTimer);
+      __pendingBootFallbackTimer = null;
+    }
     const state = window.__ARCHIVE_BOOT_STATE;
     if (state) {
       if (bumpSeq) {
@@ -289,6 +299,9 @@
   function holdAtBiosScreenOnly(options = {}) {
     const startPostAnim = Boolean(options && options.startPostAnim);
     window.__BOOT_STOP_AT_BIOS = true;
+    window.__BOOT_STAGE = 'bios';
+    __pendingBootStart = false;
+
     const state = window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: 0, timers: [] });
     const biosAlreadyRunningOrDone = state.__biosPostStatus === 'running' || state.__biosPostStatus === 'completed';
 
@@ -328,9 +341,15 @@
       }
     });
 
-    if (startPostAnim && !biosAlreadyRunningOrDone && typeof window.runBiosPostSequenceOnly === 'function') {
-      state.bootSeqId = (state.bootSeqId || 0) + 1;
-      window.runBiosPostSequenceOnly(state.bootSeqId, state);
+    if (startPostAnim && !biosAlreadyRunningOrDone) {
+      if (typeof window.BootBiosFix?.showBiosOverlay === 'function') {
+        state.__biosPostStatus = 'running';
+        window.BootBiosFix.showBiosOverlay();
+      } else if (typeof window.runBiosPostSequenceOnly === 'function') {
+        state.__biosPostStatus = 'running';
+        state.bootSeqId = (state.bootSeqId || 0) + 1;
+        window.runBiosPostSequenceOnly(state.bootSeqId, state);
+      }
     }
   }
 
@@ -338,6 +357,7 @@
     window.__BRUTAL_PRELOAD_DONE = true;
     window.__BOOT_STOP_AT_BIOS = true;
     __waitBootStarted = true;
+    __pendingBootStart = false;
     __firstScreenMounted = true;
     __postAnimSetupResumed = true;
     dismissPreClickStartScreen();
@@ -401,25 +421,37 @@
 
   function observeBiosEndAppearance() {
     const checkStages = () => {
-      ensureUnifiedTopSkipButton();
-      if (window.__BOOT_STOP_AT_BIOS === true) {
-        const splashStage = document.getElementById('boot-stage-splash');
-        const loginStage = document.getElementById('boot-stage-login');
-        if (splashStage && isElementVisible(splashStage)) {
-          splashStage.style.display = 'none';
-          splashStage.style.visibility = 'hidden';
+      if (__isCheckingStages) return;
+      __isCheckingStages = true;
+      try {
+        hookBootLifecycle();
+        ensureUnifiedTopSkipButton();
+
+        if (isBiosStageActive()) {
+          stopBootMusicAfterBiosEnd();
         }
-        if (loginStage && isElementVisible(loginStage) && !window.__ARCHIVE_LOGGED_IN) {
-          loginStage.style.display = 'none';
-          loginStage.style.visibility = 'hidden';
+
+        if (window.__BOOT_STOP_AT_BIOS === true) {
+          const splashStage = document.getElementById('boot-stage-splash');
+          const loginStage = document.getElementById('boot-stage-login');
+          if (splashStage && isElementVisible(splashStage)) {
+            splashStage.style.display = 'none';
+            splashStage.style.visibility = 'hidden';
+          }
+          if (loginStage && isElementVisible(loginStage) && !window.__ARCHIVE_LOGGED_IN) {
+            loginStage.style.display = 'none';
+            loginStage.style.visibility = 'hidden';
+          }
         }
+      } finally {
+        __isCheckingStages = false;
       }
     };
 
     checkStages();
 
     if (__biosObserverAttached || typeof MutationObserver !== 'function') return;
-    const targetRoot = document.getElementById('os-boot-overlay');
+    const targetRoot = document.body || document.documentElement;
     if (!targetRoot) return;
     __biosObserverAttached = true;
 
@@ -531,22 +563,45 @@
 
   function enterBootAfterStartClick() {
     if (__waitBootStarted || window.__ARCHIVE_LOGGED_IN) return;
-    __waitBootStarted = true;
+    hookBootLifecycle();
     dismissPreClickStartScreen();
-
-    startForwardMusicSafely();
 
     const overlay = document.getElementById('os-boot-overlay');
     if (overlay) overlay.style.display = 'flex';
 
     const bootOpts = { alreadyClicked: true, autoStart: true };
     if (typeof window.startBiosBootSequence === 'function') {
+      __waitBootStarted = true;
+      __pendingBootStart = false;
+      if (__pendingBootFallbackTimer) {
+        clearTimeout(__pendingBootFallbackTimer);
+        __pendingBootFallbackTimer = null;
+      }
+      startForwardMusicSafely();
       return window.startBiosBootSequence(bootOpts);
     }
     if (typeof window.__origStartBiosBootSequence === 'function') {
+      __waitBootStarted = true;
+      __pendingBootStart = false;
+      if (__pendingBootFallbackTimer) {
+        clearTimeout(__pendingBootFallbackTimer);
+        __pendingBootFallbackTimer = null;
+      }
+      startForwardMusicSafely();
       return window.__origStartBiosBootSequence(bootOpts);
     }
-    holdAtBiosScreenOnly({ startPostAnim: true });
+
+    // boot-animation.js가 아직 로드되기 전이면 조기 BIOS 진입으로 충돌하지 않고 대기
+    __pendingBootStart = true;
+    if (!__pendingBootFallbackTimer) {
+      __pendingBootFallbackTimer = setTimeout(() => {
+        __pendingBootFallbackTimer = null;
+        if (__waitBootStarted || window.__ARCHIVE_LOGGED_IN || !__pendingBootStart) return;
+        __waitBootStarted = true;
+        __pendingBootStart = false;
+        holdAtBiosScreenOnly({ startPostAnim: true });
+      }, 1500);
+    }
   }
 
   window.__enterBootAfterStartClick = enterBootAfterStartClick;
@@ -587,6 +642,7 @@
     if (__preloadWatcherTimer) return;
 
     __preloadWatcherTimer = setInterval(() => {
+      hookBootLifecycle();
       if (window.__ARCHIVE_LOGGED_IN || __waitBootStarted || __firstScreenMounted) {
         clearPreloadWatchTimers();
         return;
@@ -607,6 +663,11 @@
   function createControllerBiosWrapper(rawFn) {
     const wrapped = function (opts) {
       if (window.__BRUTAL_PRELOAD_DONE !== true && getActivePreloaderElement()) {
+        return;
+      }
+      const state = window.__ARCHIVE_BOOT_STATE;
+      if (isBiosStageActive() || (state && (state.__biosPostStatus === 'running' || state.__biosPostStatus === 'completed'))) {
+        holdAtBiosScreenOnly({ startPostAnim: false });
         return;
       }
       if (!window.__ARCHIVE_LOGGED_IN) {
@@ -633,12 +694,32 @@
         const mergedOpts = Object.assign({ alreadyClicked: true, autoStart: true }, opts || {});
         return window.__origStartBiosBootSequence.call(window, mergedOpts);
       };
+
+      if (__pendingBootStart && !__waitBootStarted && !window.__ARCHIVE_LOGGED_IN) {
+        enterBootAfterStartClick();
+      }
+    }
+
+    if (typeof window.runBiosPostSequenceOnly === 'function' && !window.runBiosPostSequenceOnly.__bootControllerWrapped) {
+      const origRunBiosPost = window.runBiosPostSequenceOnly;
+      const wrappedRunBiosPost = function (seqId, stateArg) {
+        const state = stateArg || window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: 0, timers: [] });
+        if (state.__biosPostStatus === 'running' || state.__biosPostStatus === 'completed') {
+          return;
+        }
+        state.__biosPostStatus = 'running';
+        return origRunBiosPost.apply(this, arguments);
+      };
+      wrappedRunBiosPost.__bootControllerWrapped = true;
+      window.runBiosPostSequenceOnly = wrappedRunBiosPost;
     }
 
     if (typeof window.skipBiosPostToSplash === 'function' && !window.skipBiosPostToSplash.__biosAudioHooked) {
       const origSkip = window.skipBiosPostToSplash;
       const wrappedSkip = function () {
         if (window.__BOOT_STOP_AT_BIOS === true) {
+          const state = window.__ARCHIVE_BOOT_STATE;
+          if (state) state.__biosPostStatus = 'completed';
           holdAtBiosScreenOnly({ startPostAnim: false });
           return;
         }
@@ -789,7 +870,7 @@
     window.visualViewport.addEventListener('resize', syncViewportLayoutMetrics, { passive: true });
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  function initBootController() {
     syncViewportLayoutMetrics();
     ensureUnifiedTopSkipButton();
     if (!document.getElementById('os-boot-overlay') && typeof window.mountArchiveShell === 'function') {
@@ -808,7 +889,13 @@
     }
 
     startPreloaderCompletionWatcher();
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initBootController, { once: true });
+  } else {
+    initBootController();
+  }
 
   window.addEventListener('load', () => {
     syncViewportLayoutMetrics();
