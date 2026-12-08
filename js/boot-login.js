@@ -1,15 +1,19 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Logon, Signup, User Search, Sync & Boot Entry
-// (Icon Picker Popup + Expanded Pixel Avatar Library)
+// Policy: Top-Corner Skip + ESC Skip + Stop At BIOS (Block Post-BIOS)
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootLogin = 'v2026.11.30-avatar-popup-expanded';
+window.__MOD_VERSIONS.bootLogin = 'v2026.12.08-stop-at-bios-guarded';
 
 const SESSION_USER_KEY = 'myarchive95_current_user_v2';
 const USERS_CACHE_KEY = 'myarchive95_users_cache_v2';
 const LOGIN_RESPONSIVE_STYLE_ID = 'myarchive95-login-responsive-style';
 const AVATAR_POPUP_ID = 'win95-avatar-picker-popup';
+
+if (typeof window.__BOOT_STOP_AT_BIOS !== 'boolean') {
+  window.__BOOT_STOP_AT_BIOS = true;
+}
 
 let activeAvatarPickerCtx = null;
 
@@ -63,7 +67,6 @@ function applyLoginResponsiveStyle() {
       min-width: 0;
     }
 
-    /* 아이콘 선택 트리거 버튼 + 팝업 목록 */
     .win95-avatar-trigger-row {
       display: flex;
       align-items: center;
@@ -316,9 +319,6 @@ function waitUntilPreloaderDone() {
   });
 }
 
-// ============================================================
-// 1995년 16색 도트 픽셀 SVG 아바타 라이브러리 (12종 확장)
-// ============================================================
 const PIXEL_AVATARS = {
   frog: `
     <svg class="pixel-avatar-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
@@ -486,9 +486,6 @@ window.normalizePixelAvatarKey = normalizePixelAvatarKey;
 window.renderPixelAvatarHtml = renderPixelAvatarHtml;
 window.formatRetroBio = formatRetroBio;
 
-// ============================================================
-// 아이콘 선택 팝업 + 목록 제어
-// ============================================================
 function ensureAvatarPickerPopup() {
   applyLoginResponsiveStyle();
   let pop = document.getElementById(AVATAR_POPUP_ID);
@@ -673,6 +670,10 @@ function clearSessionUser() {
 }
 
 function logoutToLoginScreen() {
+  if (window.__BOOT_STOP_AT_BIOS === true && !window.__ARCHIVE_LOGGED_IN) {
+    setBootStage('bios');
+    return;
+  }
   loginSafeTone('click');
   clearSessionUser();
   closeAvatarPickerPopup();
@@ -713,9 +714,6 @@ function updateDesktopUserBadge() {
   }
 }
 
-// ============================================================
-// 동기화 상태 배지 실시간 업데이트
-// ============================================================
 let __syncPollTimer = null;
 
 function setArchiveSyncStatus(mode = 'done', customLabel = '') {
@@ -771,10 +769,11 @@ function hookArchiveSyncLifecycle() {
 
 window.setArchiveSyncStatus = setArchiveSyncStatus;
 
-// ============================================================
-// 메인 화면 계정명 클릭 시 뜨는 계정 설정 팝업
-// ============================================================
 function openAccountSettingsModal() {
+  if (window.__BOOT_STOP_AT_BIOS === true && !window.__ARCHIVE_LOGGED_IN) {
+    setBootStage('bios');
+    return;
+  }
   syncLoginViewportHeight();
   loginSafeTone('click');
   closeAvatarPickerPopup();
@@ -947,9 +946,6 @@ function openAccountSettingsModal() {
 
 window.openAccountSettingsModal = openAccountSettingsModal;
 
-// ============================================================
-// 회원가입 탭 아이콘 선택 버튼 + 팝업 목록 렌더링
-// ============================================================
 function renderSignupAvatarPicker() {
   const host = document.getElementById('signup-avatar-grid');
   const hiddenInput = document.getElementById('signup-avatar');
@@ -983,9 +979,6 @@ function renderSignupAvatarPicker() {
   });
 }
 
-// ============================================================
-// 등록 사용자 목록 동기화 & 유저 검색 필터링
-// ============================================================
 async function syncRegisteredUsersList() {
   const cached = loginSafeLoadCache(USERS_CACHE_KEY, null);
   if (Array.isArray(cached) && cached.length > 0) {
@@ -1123,23 +1116,26 @@ function handleLoginAccountSelectChange() {
   }
 }
 
-// ============================================================
-// 부팅 단계 제어 & 로그인/회원가입 실행기
-// ============================================================
+// BIOS 화면까지만 노출하도록 제한(window.__BOOT_STOP_AT_BIOS === true일 때 splash/login 전환 차단)
 function setBootStage(stageName) {
   syncLoginViewportHeight();
-  const allowFromDone = stageName === 'bios' || stageName === 'intro' || stageName === 'login';
+  let effectiveStage = stageName;
+  if (window.__BOOT_STOP_AT_BIOS === true && !window.__ARCHIVE_LOGGED_IN && (stageName === 'splash' || stageName === 'login')) {
+    effectiveStage = 'bios';
+  }
+
+  const allowFromDone = effectiveStage === 'bios' || effectiveStage === 'intro' || effectiveStage === 'login';
   if (bootState.stage === 'done' && !allowFromDone) {
     return;
   }
   clearBootTimers();
-  bootState.stage = stageName;
+  bootState.stage = effectiveStage;
   const overlay = document.getElementById('os-boot-overlay');
   const biosEl = document.getElementById('boot-stage-bios');
   const splashEl = document.getElementById('boot-stage-splash');
   const loginEl = document.getElementById('boot-stage-login');
 
-  const showOverlay = stageName === 'bios' || stageName === 'splash' || stageName === 'login';
+  const showOverlay = effectiveStage === 'bios' || effectiveStage === 'splash' || effectiveStage === 'login';
   if (showOverlay) {
     document.body.classList.add('boot-locked');
   }
@@ -1148,16 +1144,16 @@ function setBootStage(stageName) {
     overlay.style.opacity = '1';
     overlay.style.pointerEvents = showOverlay ? 'auto' : 'none';
     overlay.style.display = showOverlay ? 'flex' : 'none';
-    overlay.style.background = stageName === 'login' ? '#008080' : '#000000';
+    overlay.style.background = effectiveStage === 'login' ? '#008080' : '#000000';
     overlay.style.alignItems = window.innerWidth <= 768 ? 'flex-start' : 'center';
     overlay.style.justifyContent = 'center';
   }
 
-  if (biosEl) biosEl.style.display = stageName === 'bios' ? 'flex' : 'none';
-  if (splashEl) splashEl.style.display = stageName === 'splash' ? 'flex' : 'none';
+  if (biosEl) biosEl.style.display = effectiveStage === 'bios' ? 'flex' : 'none';
+  if (splashEl) splashEl.style.display = effectiveStage === 'splash' ? 'flex' : 'none';
   if (loginEl) {
-    loginEl.style.display = stageName === 'login' ? 'flex' : 'none';
-    if (stageName === 'login') {
+    loginEl.style.display = effectiveStage === 'login' ? 'flex' : 'none';
+    if (effectiveStage === 'login') {
       loginEl.style.width = '100%';
       loginEl.style.height = 'auto';
       loginEl.style.minHeight = '100%';
@@ -1170,7 +1166,7 @@ function setBootStage(stageName) {
     }
   }
 
-  if (stageName === 'splash' && splashEl) {
+  if (effectiveStage === 'splash' && splashEl) {
     if (typeof window.triggerCrtPowerOnFlash === 'function') {
       window.triggerCrtPowerOnFlash(splashEl.querySelector('.win95-splash-card'));
     }
@@ -1179,7 +1175,7 @@ function setBootStage(stageName) {
     }
   }
 
-  if (stageName === 'login') {
+  if (effectiveStage === 'login') {
     bootState.userSearchOpen = false;
     bootState.userSearchQuery = '';
     const searchRow = document.getElementById('login-user-search-row');
@@ -1253,6 +1249,7 @@ function showLoginError(msg) {
 }
 
 async function startBiosBootSequence(options = {}) {
+  window.__BOOT_STOP_AT_BIOS = true;
   const forceRun = Boolean(options && options.forceAfterPreload);
   if (!forceRun && isPreloaderStillBlocking()) {
     await waitUntilPreloaderDone();
@@ -1303,6 +1300,7 @@ async function startBiosBootSequence(options = {}) {
 }
 
 function finishDesktopLogin(userObj) {
+  window.__ARCHIVE_LOGGED_IN = true;
   closeAvatarPickerPopup();
   bootState.bootSeqId += 1;
   clearBootTimers();
@@ -1500,9 +1498,6 @@ async function submitNewUserSignup() {
   }
 }
 
-// ============================================================
-// 이벤트 바인딩 & 시작점
-// ============================================================
 function bindBootScreenEvents() {
   document.getElementById('active-user-badge')?.addEventListener('click', e => {
     e.preventDefault();
@@ -1531,12 +1526,20 @@ function bindBootScreenEvents() {
   }, true);
 
   document.getElementById('boot-stage-bios')?.addEventListener('click', () => {
+    if (window.__BOOT_STOP_AT_BIOS === true) {
+      setBootStage('bios');
+      return;
+    }
     window.playBiosPostBeep?.(760, 0.08);
     bootState.bootSeqId += 1;
     setBootStage('login');
   });
 
   document.getElementById('boot-stage-splash')?.addEventListener('click', () => {
+    if (window.__BOOT_STOP_AT_BIOS === true) {
+      setBootStage('bios');
+      return;
+    }
     loginSafeTone('click');
     bootState.bootSeqId += 1;
     setBootStage('login');
@@ -1550,13 +1553,13 @@ function bindBootScreenEvents() {
         window.playBiosPostBeep?.(1046, 0.1);
         const cmos = document.getElementById('bios-cmos-easter');
         if (cmos) cmos.style.display = cmos.style.display === 'none' ? 'block' : 'none';
-      } else if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
+      } else if (window.__BOOT_STOP_AT_BIOS !== true && (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape')) {
         e.preventDefault();
         window.playBiosPostBeep?.(760, 0.08);
         bootState.bootSeqId += 1;
         setBootStage('login');
       }
-    } else if (bootState.stage === 'splash' && (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape')) {
+    } else if (bootState.stage === 'splash' && window.__BOOT_STOP_AT_BIOS !== true && (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape')) {
       e.preventDefault();
       loginSafeTone('click');
       bootState.bootSeqId += 1;
@@ -1671,7 +1674,9 @@ function bindBootScreenEvents() {
   });
 }
 
-window.startBiosBootSequence = startBiosBootSequence;
+if (!window.startBiosBootSequence || window.startBiosBootSequence.__bootControllerWrapped !== true) {
+  window.startBiosBootSequence = startBiosBootSequence;
+}
 window.getCurrentUser = getCurrentUser;
 window.switchLoginTab = switchLoginTab;
 
