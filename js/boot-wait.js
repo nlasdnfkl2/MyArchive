@@ -1,9 +1,10 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Pre-Click Wait Screen
+// Policy: Bypass Wait Gate Under BIOS-Stop Mode & Block Post-BIOS
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootWait = 'v2026.11.25-test-txt-binary-audio-bios-stop';
+window.__MOD_VERSIONS.bootWait = 'v2026.12.08-bios-stop-safe';
 
 const WAIT_SETUP_KEY = 'myarchive95_setup_v1';
 
@@ -86,7 +87,6 @@ function playButtonClickSound(options = {}) {
   } catch {}
 }
 
-// 클릭 대기 화면 진입 시 순방향으로 반복 재생되는 버퍼 생성
 function createForwardParodyBuffer(ctx) {
   if (typeof window.createNostalgicParodyForwardBuffer === 'function') {
     return window.createNostalgicParodyForwardBuffer(ctx);
@@ -140,6 +140,7 @@ function resolveForwardBufferAsync(ctx) {
 
 function startForwardNostalgicLoop() {
   stopPreClickWaitAudio();
+  if (window.__BOOT_STOP_AT_BIOS === true || window.__BOOT_SKIP_TO_DESKTOP === true) return null;
   if (!isWaitSoundEnabled() || !__waitScreenMounted) return null;
   try {
     const ctx = getWaitAudioContext();
@@ -555,56 +556,27 @@ function startFullScreenStaticEffect() {
 }
 
 function mountPreClickStartScreen(onStartBoot) {
+  __waitScreenMounted = false;
+  stopPreClickWaitAudio();
   document.getElementById('pre-click-start-hit-layer')?.remove();
-  __waitScreenMounted = true;
+  document.getElementById('pre-click-blurred-3d-crt')?.remove();
+  document.getElementById('brutal-wait-light-rays')?.remove();
+  document.getElementById('pre-click-noise-title-layer')?.remove();
+  document.getElementById('fullscreen-crt-static-overlay')?.remove();
 
-  const hitLayer = document.createElement('div');
-  hitLayer.id = 'pre-click-start-hit-layer';
-  hitLayer.setAttribute('role', 'button'); hitLayer.setAttribute('tabindex', '0'); hitLayer.setAttribute('aria-label', '화면을 클릭하여 부팅 시작');
-  hitLayer.style.cssText = 'position:fixed;inset:0;z-index:1000020;background:transparent;cursor:pointer;';
-  document.body.appendChild(hitLayer);
+  if (window.__BOOT_STOP_AT_BIOS === true) {
+    if (typeof window.__showBiosOnlyAndHaltAfterBios === 'function') {
+      try { window.__showBiosOnlyAndHaltAfterBios(); } catch {}
+    } else if (typeof window.__enterBiosOnlyMode === 'function') {
+      try { window.__enterBiosOnlyMode(); } catch {}
+    }
+    return () => {};
+  }
 
-  const blur3d = startBlurredBackground3dCrt();
-  const stopRays = startBrutalLightRays();
-  const stopTitle = startPreClickNoiseTitleLayer();
-  const stopStatic = startFullScreenStaticEffect();
-  const forwardLoop = startForwardNostalgicLoop();
-
-  window.__stopWaitMusicForBios = () => {
-    try { forwardLoop?.stop?.(); } catch {}
-    stopPreClickWaitAudio();
-  };
-
-  let triggered = false;
-  const triggerStart = e => {
-    if (triggered) return;
-    if (e?.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
-    if (e?.type === 'keydown') e.preventDefault();
-    triggered = true;
-    __waitScreenMounted = false;
-
-    hitLayer.style.pointerEvents = 'none';
-    playButtonClickSound({ gapSec: 0.065, volume: 1.05 });
-    // 바이오스 화면 재생 시점까지 순재생 루프 유지
-    stopRays(); stopTitle(); stopStatic();
-    blur3d.focusAndClear();
-
-    setTimeout(() => {
-      blur3d.stop(); hitLayer.remove();
-      if (typeof onStartBoot === 'function') onStartBoot();
-    }, 360);
-  };
-
-  hitLayer.addEventListener('click', triggerStart);
-  hitLayer.addEventListener('keydown', triggerStart);
-
-  return () => {
-    triggered = true;
-    __waitScreenMounted = false;
-    hitLayer.removeEventListener('click', triggerStart); hitLayer.removeEventListener('keydown', triggerStart);
-    stopPreClickWaitAudio();
-    stopRays(); stopTitle(); stopStatic(); blur3d.stop();
-  };
+  if (typeof onStartBoot === 'function') {
+    try { onStartBoot(); } catch {}
+  }
+  return () => {};
 }
 
 Object.assign(window, {
