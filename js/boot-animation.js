@@ -4,7 +4,7 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootAnimation = 'v2026.12.08-setup-mobile-fullscreen-fixed';
+window.__MOD_VERSIONS.bootAnimation = 'v2026.12.08-bios-loop-fixed';
 
 const ANIM_SETUP_KEY = 'myarchive95_setup_v1';
 const DEFAULT_ANIM_SETUP = { resolution: '100', theme: 'theme-teal', crt: true, sound: true };
@@ -124,6 +124,10 @@ function triggerAnimSkipToBios() {
   document.getElementById('brutal-tape-spine-gate')?.remove();
 
   const state = window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: 0, timers: [] });
+  if (state.__biosPostStatus === 'running' || state.__biosPostStatus === 'completed') {
+    hideAllSkipButtons();
+    return;
+  }
   state.bootSeqId = (state.bootSeqId || 0) + 1;
   runBiosPostSequenceOnly(state.bootSeqId, state);
 }
@@ -522,6 +526,9 @@ function applyRetroBiosViewportStyle(biosEl) {
     position: 'absolute',
     top: '50%',
     left: '50%',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'space-between',
     boxSizing: 'border-box',
     padding: '18px 22px',
     fontSize: '15px',
@@ -970,6 +977,13 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
   hideAllSkipButtons();
 
   const state = bootState || window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: seqId || 1, timers: [] });
+
+  // 이미 BIOS POST 텍스트 시퀀스가 실행 중이거나 완료된 경우 재시작(무한 반복) 차단
+  if (state.__biosPostStatus === 'running' || state.__biosPostStatus === 'completed') {
+    return;
+  }
+  state.__biosPostStatus = 'running';
+
   const activeSeqId = typeof seqId === 'number' ? seqId : (state.bootSeqId || 1);
   state.bootSeqId = activeSeqId;
   state.stage = 'bios';
@@ -1025,6 +1039,10 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
       });
       return;
     }
+    if (nextStage === 'bios') {
+      state.stage = 'bios';
+      return;
+    }
     state.stage = nextStage;
     if (typeof onSetStage === 'function') {
       try { onSetStage(nextStage); } catch {}
@@ -1049,7 +1067,7 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
     { delay: 760, text: 'Initializing Sound Blaster 16  ... Port 220H IRQ 5 DMA 1 [OK]', tick: true },
     { delay: 1040, text: 'Connecting Archive Host        ... Network Drive Mounted [OK]', tick: true },
     { delay: 1320, text: 'Verifying DMI Pool Data ........ Update Success', tick: false },
-    { delay: 1600, text: 'BIOS POST COMPLETE — HALTED AT BIOS STAGE', tick: false, accent: true }
+    { delay: 1600, text: 'BIOS POST COMPLETE — HALTED AT BIOS STAGE', tick: false, accent: true, isFinal: true }
   ];
 
   postSteps.forEach(step => {
@@ -1061,7 +1079,9 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
       if (step.accent) { line.style.color = '#ffff55'; line.style.fontWeight = '900'; line.style.marginTop = '8px'; }
       logEl.appendChild(line);
       if (syncBadge && step.text.includes('Archive Host')) { syncBadge.textContent = 'ARCHIVE HOST: CONNECTED'; syncBadge.style.color = '#55ff55'; }
-      setStageSafe('bios');
+      if (step.isFinal) {
+        state.__biosPostStatus = 'completed';
+      }
     }, step.delay));
   });
 }
