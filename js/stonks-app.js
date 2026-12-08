@@ -5,7 +5,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.stonksApp = 'v2026.12.07-stonks95-core';
+  window.__MOD_VERSIONS.stonksApp = 'v2026.12.08-stonks95-session-sync';
 
   const STORAGE_KEY = 'myarchive95_stonks_state_v1';
   const DEFAULT_SEED_MONEY = 10000000; // 1,000만 원
@@ -60,24 +60,25 @@
       seedMoney: seed,
       cash: seed,
       holdings: {}, // { [ticker]: { shares, avgPrice } }
-      orders: [], // { id, ts, type, ticker, shares, price, fee, total }
+      orders: [], // { id, ts, type, ticker, stockName, shares, price, fee, total }
       createdAt: new Date().toISOString()
     };
   }
 
   function createInitialState() {
     const users = {
-      GUEST_01: createDefaultUser('GUEST_01', DEFAULT_SEED_MONEY),
-      ARCHIVIST: createDefaultUser('ARCHIVIST', DEFAULT_SEED_MONEY)
+      문태양: createDefaultUser('문태양', DEFAULT_SEED_MONEY),
+      공용: createDefaultUser('공용', DEFAULT_SEED_MONEY)
     };
-    // 초기 예시 포지션(ARCHIVIST)
-    users.ARCHIVIST.holdings.LIB95 = { shares: 20, avgPrice: 40500 };
-    users.ARCHIVIST.cash -= 20 * 40500;
-    users.ARCHIVIST.orders.push({
+    // 초기 예시 포지션(문태양)
+    users.문태양.holdings.LIB95 = { shares: 20, avgPrice: 40500 };
+    users.문태양.cash -= 20 * 40500;
+    users.문태양.orders.push({
       id: 'ORD-INIT-1',
       ts: new Date().toISOString(),
       type: 'BUY',
       ticker: 'LIB95',
+      stockName: '문헌정보테크',
       shares: 20,
       price: 40500,
       fee: 0,
@@ -85,7 +86,7 @@
     });
 
     return {
-      currentUser: 'GUEST_01',
+      currentUser: '문태양',
       tickCount: 0,
       activeTab: 'market', // market | portfolio | orders | rank
       selectedTicker: 'LIB95',
@@ -106,7 +107,7 @@
         return createInitialState();
       }
       if (!parsed.currentUser || !parsed.users[parsed.currentUser]) {
-        parsed.currentUser = Object.keys(parsed.users)[0] || 'GUEST_01';
+        parsed.currentUser = Object.keys(parsed.users)[0] || '문태양';
       }
       return parsed;
     } catch {
@@ -173,7 +174,7 @@
     const totalAsset = Math.round(user.cash + holdingsValue);
     const seed = Math.max(1, Number(user.seedMoney) || DEFAULT_SEED_MONEY);
     const profitAmount = totalAsset - seed;
-    const profitRate = ((profitAmount / seed) * 100);
+    const profitRate = (profitAmount / seed) * 100;
     const unrealizedPnl = Math.round(holdingsValue - costBasis);
 
     return {
@@ -210,7 +211,6 @@
       state.tickCount += 1;
       state.stocks.forEach(st => {
         st.prevPrice = st.price;
-        // -4.5% ~ +4.8% 사이 랜덤 변동, 최소 500원 단위로 반올림
         const deltaPct = (Math.random() - 0.485) * 0.095;
         const nextPrice = Math.max(1000, Math.round((st.price * (1 + deltaPct)) / 100) * 100);
         st.price = nextPrice;
@@ -297,8 +297,7 @@
   function switchOrCreateUser(rawName, seedMoney = DEFAULT_SEED_MONEY) {
     const clean = String(rawName || '')
       .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_가-힣-]/g, '')
+      .replace(/[^A-Za-z0-9_가-힣-]/g, '')
       .slice(0, 16);
     if (!clean) return { ok: false, message: '유효한 이용자 ID를 입력하세요.' };
 
@@ -817,14 +816,36 @@
     });
   }
 
+  function syncWithSessionUser() {
+    const sessUser =
+      window.currentOsUser?.username ||
+      window.currentSessionUser?.username ||
+      window.activeUser?.username ||
+      window.currentUser ||
+      '';
+    if (typeof sessUser === 'string' && sessUser.trim() && state.users[sessUser.trim()]) {
+      state.currentUser = sessUser.trim();
+      saveState();
+    }
+  }
+
   function openStonksWindow() {
+    syncWithSessionUser();
     if (typeof window.openWindow === 'function') {
       window.openWindow('win-stonks');
+    } else {
+      document.getElementById('win-stonks')?.classList.add('open', 'focused');
     }
     setTimeout(() => renderStonksApp(), 20);
   }
 
   window.addEventListener('DOMContentLoaded', () => {
+    syncWithSessionUser();
+    renderStonksApp();
+  });
+
+  window.addEventListener('auth:login', () => {
+    syncWithSessionUser();
     renderStonksApp();
   });
 
