@@ -1,12 +1,12 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Unified Boot Sequence, Audio & BIOS Engine
 // Consolidates: preloader, wait-audio, 3D CRT, setup, BIOS POST & lifecycle
-// Policy: Top-Left Skip + Hide Skip On BIOS + Stop At BIOS (Block Post-BIOS)
+// Policy: Top-Left Skip + Hide Skip On BIOS + Auto Proceed To Splash & Login
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootSequence = 'v2026.12.08-unified-2file';
+  window.__MOD_VERSIONS.bootSequence = 'v2026.12.08-unified-2file-login';
 
   const SETUP_STORAGE_KEY = 'myarchive95_setup_v1';
   const DEFAULT_SETUP = { resolution: '100', theme: 'theme-teal', crt: true, sound: true };
@@ -52,7 +52,7 @@
   window.__ARCHIVE_GATE_DISMISSED = true;
   window.__BOOT_SKIP_TO_DESKTOP = Boolean(window.__BOOT_SKIP_TO_DESKTOP);
   if (typeof window.__BOOT_STOP_AT_BIOS !== 'boolean') {
-    window.__BOOT_STOP_AT_BIOS = true;
+    window.__BOOT_STOP_AT_BIOS = false;
   }
 
   const bootState = window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = {});
@@ -389,7 +389,7 @@
   }
 
   function skipToBios() {
-    window.__BOOT_STOP_AT_BIOS = true;
+    window.__BOOT_STOP_AT_BIOS = false;
     window.__BRUTAL_PRELOAD_DONE = true;
     bootState.preloadDone = true;
 
@@ -406,7 +406,7 @@
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' && e.keyCode !== 27) return;
     if (window.__ARCHIVE_LOGGED_IN) return;
-    if (document.getElementById('bios-text-setup-overlay')) return; // Setup 모달 내부 ESC는 Setup 핸들러가 처리
+    if (document.getElementById('bios-text-setup-overlay')) return;
     if (bootState.stage === 'bios' || bootState.stage === 'login' || bootState.stage === 'done') return;
 
     e.preventDefault();
@@ -1245,7 +1245,7 @@
   }
 
   // ------------------------------------------------------------
-  // 6. 3단계: BIOS POST 연출 & 정지 정책 제어
+  // 6. 3단계: BIOS POST 연출 & 후속 로그인 전환 제어
   // ------------------------------------------------------------
   function triggerCrtPowerOnFlash(targetEl) {
     if (!targetEl || typeof targetEl.animate !== 'function') return;
@@ -1361,7 +1361,6 @@
       bootState.biosBeepPlayed = false;
     }
 
-    // 이미 BIOS POST 시퀀스가 실행 중이거나 완료되었으면 재시작 차단
     if (bootState.biosStatus === 'running' || bootState.biosStatus === 'completed') {
       stopForwardMusic();
       return;
@@ -1378,7 +1377,13 @@
     hideUnifiedSkipButton();
 
     const biosEl = document.getElementById('boot-stage-bios');
-    if (biosEl) triggerCrtPowerOnFlash(biosEl);
+    if (biosEl) {
+      triggerCrtPowerOnFlash(biosEl);
+      const footerLeft = biosEl.querySelector('.bios-footer-bar span');
+      if (footerLeft && window.__BOOT_STOP_AT_BIOS === false) {
+        footerLeft.innerHTML = 'Press <b>DEL</b> for CMOS Setup · CLICK OR ENTER TO CONTINUE';
+      }
+    }
 
     const ramEl = document.getElementById('bios-ram-count');
     const logEl = document.getElementById('bios-log-lines');
@@ -1418,7 +1423,7 @@
       { delay: 1340, text: 'Verifying DMI Pool Data ........ Update Success', tick: false },
       {
         delay: 1620,
-        text: window.__BOOT_STOP_AT_BIOS !== false
+        text: window.__BOOT_STOP_AT_BIOS === true
           ? 'BIOS POST COMPLETE — HALTED AT BIOS STAGE'
           : 'BIOS POST COMPLETE — LOADING MY-ARCHIVE 95...',
         accent: true,
@@ -1448,16 +1453,18 @@
           st.biosStatus = 'completed';
           stopForwardMusic();
           if (syncBadge) {
-            syncBadge.textContent = window.__BOOT_STOP_AT_BIOS !== false ? 'HOST SYNC: BIOS HALTED' : 'HOST SYNC: READY';
+            syncBadge.textContent = window.__BOOT_STOP_AT_BIOS === true ? 'HOST SYNC: BIOS HALTED' : 'HOST SYNC: READY';
             syncBadge.style.color = '#ffff55';
           }
 
-          // __BOOT_STOP_AT_BIOS === false로 설정된 경우에만 스플래시 -> 로그인 진행
-          if (window.__BOOT_STOP_AT_BIOS === false && typeof window.setBootStage === 'function') {
+          if (window.__BOOT_STOP_AT_BIOS !== true && typeof window.setBootStage === 'function') {
             st.timers.push(setTimeout(() => {
+              if (st.stage !== 'bios') return;
               if (typeof onSetStage === 'function') onSetStage('splash');
               else window.setBootStage('splash');
-              st.timers.push(setTimeout(() => window.setBootStage('login'), 1400));
+              st.timers.push(setTimeout(() => {
+                if (st.stage === 'splash') window.setBootStage('login');
+              }, 1400));
             }, 600));
           }
         }
