@@ -5,7 +5,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.tutorialAchievements = 'v2026.12.07-tutorial-ach-wired';
+  window.__MOD_VERSIONS.tutorialAchievements = 'v2026.12.08-tutorial-ach-hide-done';
 
   const STORAGE_KEY = 'myarchive95_tutorial_ach_v1';
 
@@ -131,6 +131,9 @@
 
   function ensureStyles() {
     if (document.getElementById('tut95-style')) return;
+    const parent = document.head || document.documentElement;
+    if (!parent) return;
+
     const style = document.createElement('style');
     style.id = 'tut95-style';
     style.textContent = `
@@ -185,6 +188,12 @@
       }
       .t95-item:last-child { border-bottom: 0; }
       .t95-item.done { opacity: 0.72; }
+      .t95-empty {
+        padding: 6px 4px;
+        color: #006600;
+        font-weight: 800;
+        font-size: 0.75rem;
+      }
       .t95-badge {
         font-family: 'Consolas', monospace;
         font-size: 0.68rem;
@@ -219,7 +228,7 @@
         border-bottom: 2px solid #ffffff;
       }
     `;
-    document.head.appendChild(style);
+    parent.appendChild(style);
   }
 
   function showToast(title, message) {
@@ -312,17 +321,20 @@
 
     wrapOpenWindowIfReady();
 
-    const observer = new MutationObserver(mutations => {
-      wrapOpenWindowIfReady();
-      for (const m of mutations) {
-        for (const node of m.addedNodes || []) {
-          if (node.nodeType === 1 && node.classList?.contains('w95-widget')) {
-            recordWidgetUse();
+    const targetBody = document.body || document.documentElement;
+    if (targetBody && typeof MutationObserver === 'function') {
+      const observer = new MutationObserver(mutations => {
+        wrapOpenWindowIfReady();
+        for (const m of mutations) {
+          for (const node of m.addedNodes || []) {
+            if (node.nodeType === 1 && node.classList?.contains('w95-widget')) {
+              recordWidgetUse();
+            }
           }
         }
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+      });
+      observer.observe(targetBody, { childList: true, subtree: true });
+    }
 
     window.addEventListener('stonks:update', e => {
       const action = e?.detail?.action;
@@ -360,7 +372,8 @@
       document.querySelector('[data-app="tutorial-achievements"]');
     if (!container) return;
 
-    const doneCount = TUTORIAL_STEPS.filter(s => Boolean(state.completedSteps[s.id])).length;
+    const remainingSteps = TUTORIAL_STEPS.filter(s => !state.completedSteps[s.id]);
+    const doneCount = TUTORIAL_STEPS.length - remainingSteps.length;
     const achCount = ACHIEVEMENTS.filter(a => Boolean(state.unlockedAchievements[a.id])).length;
 
     container.innerHTML = `
@@ -373,26 +386,27 @@
         </div>
 
         <div class="t95-box">
-          <div style="font-weight:900;margin-bottom:4px;">[온보딩 튜토리얼 체크리스트]</div>
-          ${TUTORIAL_STEPS.map(st => {
-            const isDone = Boolean(state.completedSteps[st.id]);
-            return `
-              <div class="t95-item ${isDone ? 'done' : ''}">
-                <span>${isDone ? '☑' : '☐'}</span>
-                <div style="flex:1;">
-                  <div style="font-weight:900;">${safeEsc(st.title)}</div>
-                  <div style="font-size:0.72rem;color:#444;">${safeEsc(st.desc)}</div>
-                </div>
-                ${
-                  !isDone
-                    ? `<button type="button" class="t95-btn" data-tut-done="${safeEsc(
-                        st.id
-                      )}">완료체크</button>`
-                    : ''
-                }
-              </div>
-            `;
-          }).join('')}
+          <div style="font-weight:900;margin-bottom:4px;">[남은 온보딩 튜토리얼]</div>
+          ${
+            remainingSteps.length > 0
+              ? remainingSteps
+                  .map(
+                    st => `
+                      <div class="t95-item">
+                        <span>☐</span>
+                        <div style="flex:1;">
+                          <div style="font-weight:900;">${safeEsc(st.title)}</div>
+                          <div style="font-size:0.72rem;color:#444;">${safeEsc(st.desc)}</div>
+                        </div>
+                        <button type="button" class="t95-btn" data-tut-done="${safeEsc(
+                          st.id
+                        )}">완료체크</button>
+                      </div>
+                    `
+                  )
+                  .join('')
+              : `<div class="t95-empty">✔ 모든 온보딩 튜토리얼 단계를 완료했습니다.</div>`
+          }
         </div>
 
         <div class="t95-box">
@@ -437,18 +451,25 @@
 
   function openTutorialWindow() {
     if (typeof window.openWindow === 'function') {
+      wrapOpenWindowIfReady();
       window.openWindow('win-tutorial');
     } else {
       document.getElementById('win-tutorial')?.classList.add('open', 'focused');
+      recordWindowOpen('win-tutorial');
     }
-    recordWindowOpen('win-tutorial');
     renderPanel();
   }
 
-  window.addEventListener('DOMContentLoaded', () => {
+  function initTutorialModule() {
     bindSystemHooks();
     renderPanel();
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', initTutorialModule, { once: true });
+  } else {
+    initTutorialModule();
+  }
 
   window.TutorialAchievements95 = {
     open: openTutorialWindow,
