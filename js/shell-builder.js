@@ -4,14 +4,116 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.shellBuilder = 'v2026.12.08-bios-stop-caption';
+  window.__MOD_VERSIONS.shellBuilder = 'v2026.12.08-responsive-viewport-shell';
+
+  const SHELL_VIEWPORT_STYLE_ID = 'myarchive95-shell-viewport-style';
+
+  function syncShellViewportMetrics() {
+    const vv = window.visualViewport;
+    const vh = vv && typeof vv.height === 'number' && vv.height > 0
+      ? Math.round(vv.height)
+      : window.innerHeight;
+    const vw = vv && typeof vv.width === 'number' && vv.width > 0
+      ? Math.round(vv.width)
+      : window.innerWidth;
+
+    if (vh > 0) document.documentElement.style.setProperty('--app-vh', `${vh}px`);
+    if (vw > 0) document.documentElement.style.setProperty('--app-vw', `${vw}px`);
+  }
+
+  function ensureShellViewportStyle() {
+    if (document.getElementById(SHELL_VIEWPORT_STYLE_ID)) return;
+    const parent = document.head || document.documentElement;
+    if (!parent) return;
+
+    const style = document.createElement('style');
+    style.id = SHELL_VIEWPORT_STYLE_ID;
+    style.textContent = `
+      html, body, #app-root {
+        width: 100%;
+        min-height: 100dvh;
+        min-height: var(--app-vh, 100vh);
+        margin: 0;
+        padding: 0;
+        overflow-x: hidden;
+      }
+
+      #os-boot-overlay {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        width: 100dvw !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        height: var(--app-vh, 100dvh) !important;
+        max-width: 100%;
+        max-height: 100%;
+        box-sizing: border-box !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      #boot-stage-bios,
+      #boot-stage-splash,
+      #boot-stage-login {
+        width: 100% !important;
+        min-height: 100% !important;
+        box-sizing: border-box !important;
+        padding:
+          max(12px, env(safe-area-inset-top))
+          max(12px, env(safe-area-inset-right))
+          max(12px, env(safe-area-inset-bottom))
+          max(12px, env(safe-area-inset-left)) !important;
+      }
+
+      #boot-stage-bios {
+        flex-direction: column;
+        justify-content: space-between;
+        overflow-y: auto;
+        font-size: clamp(0.72rem, 1.8vw, 0.9rem);
+      }
+
+      #boot-stage-splash .win95-splash-card,
+      #boot-stage-splash .win95-boot-track {
+        width: min(460px, 100%) !important;
+        max-width: 100% !important;
+      }
+
+      #boot-stage-login .win95-login-dialog {
+        width: min(480px, 100%) !important;
+        max-width: 100% !important;
+        max-height: calc(var(--app-vh, 100dvh) - 24px) !important;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      #boot-stage-login .win95-logon-body {
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      @media (max-width: 768px) {
+        #boot-stage-login {
+          align-items: flex-start !important;
+        }
+        #boot-stage-bios .bios-top-row {
+          flex-direction: column;
+          gap: 8px;
+        }
+      }
+    `;
+    parent.appendChild(style);
+  }
 
   function buildArchiveShellHtml() {
     return `
   <!-- BIOS POST & 정통 Windows 95 로그온 오버레이 -->
   <div id="os-boot-overlay" role="dialog" aria-modal="true" aria-label="MY-ARCHIVE 95 부팅 및 로그온" style="position:fixed;inset:0;z-index:200000;background:#000000;display:none;align-items:center;justify-content:center;">
     <!-- 1. BIOS POST -->
-    <div id="boot-stage-bios" class="boot-stage" style="display:none;width:100%;height:100%;">
+    <div id="boot-stage-bios" class="boot-stage" style="display:none;width:100%;min-height:100%;box-sizing:border-box;">
       <div class="bios-top-row">
         <div>
           <div class="bios-brand">AWARD MODULAR BIOS v4.51PG, An Energy Star Ally</div>
@@ -40,7 +142,7 @@
     </div>
 
     <!-- 2. Windows 95 부팅 스플래시 (로딩 창) -->
-    <div id="boot-stage-splash" class="boot-stage" style="display:none;width:100%;height:100%;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;">
+    <div id="boot-stage-splash" class="boot-stage" style="display:none;width:100%;min-height:100%;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;">
       <div class="win95-splash-card" style="width:min(460px, 100%);max-width:460px;margin:0 auto;box-sizing:border-box;">
         <div class="win95-flag-grid" aria-hidden="true">
           <span style="background:#ff4b4b;"></span>
@@ -56,7 +158,7 @@
     </div>
 
     <!-- 3. 정통 Windows 95 로그온 대화상자 -->
-    <div id="boot-stage-login" class="boot-stage-login" style="display:none;width:100%;height:100%;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;">
+    <div id="boot-stage-login" class="boot-stage-login" style="display:none;width:100%;min-height:100%;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;">
       <div class="win95-login-dialog" role="dialog" aria-labelledby="win95-logon-title" style="width:min(460px, 100%);max-width:460px;margin:0 auto;box-sizing:border-box;">
         <div class="win95-logon-titlebar">
           <div class="win95-logon-title-left">
@@ -799,12 +901,21 @@
   }
 
   function mountArchiveShell() {
+    syncShellViewportMetrics();
+    ensureShellViewportStyle();
+
     const root = document.getElementById('app-root');
     if (!root) return;
     if (!document.getElementById('os-boot-overlay')) {
       root.innerHTML = buildArchiveShellHtml();
     }
     bindShellTriggers();
+  }
+
+  window.addEventListener('resize', syncShellViewportMetrics, { passive: true });
+  window.addEventListener('orientationchange', syncShellViewportMetrics, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncShellViewportMetrics, { passive: true });
   }
 
   window.buildArchiveShellHtml = buildArchiveShellHtml;
