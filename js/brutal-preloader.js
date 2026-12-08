@@ -4,7 +4,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.brutalPreloader = 'v2026.12.08-bios-only-top-skip-esc';
+  window.__MOD_VERSIONS.brutalPreloader = 'v2026.12.08-bios-anim-topleft-skip-clean';
 
   const TARGET_AVG_MS = 3500, HOLD_MS = 1000, WAIT_SETUP_KEY = 'myarchive95_setup_v1';
   const LOADER_ID = 'brutal-js-preloader', STYLE_ID = 'brutal-js-preloader-style';
@@ -12,6 +12,15 @@
   const UNIFIED_SKIP_ID = 'os-unified-skip-btn';
   const TICKER_DURATION_SEC = 24;
   const BINARY_AUDIO_URL = './test.txt';
+
+  const BIOS_POST_LOGS = [
+    'Detecting Primary Master ... MY-ARCHIVE MULTI-USER DB [OK]',
+    'Detecting Primary Slave  ... CENTRAL FEED & ARCHIVE STORE [OK]',
+    'Initializing SVGA BIOS   ... AWARD / VESA COMPATIBLE [OK]',
+    'Checking RTC & CMOS NVRAM... OK',
+    'Mounting Drive C:        ... C:\\MY-ARCHIVE\\EXPLORER.EXE',
+    'BIOS POST COMPLETE. HALTED AT BIOS SCREEN.'
+  ];
 
   const FILE_WEIGHTS = [
     ['css/style.css', 2.4],
@@ -44,6 +53,7 @@
   let plannedMs = null, estimatedBootMs = TARGET_AVG_MS + HOLD_MS;
   let rewindCtl = null, forwardCtl = null, currentRatio = 0;
   let loaderSequenceStarted = false, tapeGateDismissed = false, skippedPreload = false;
+  let biosAnimTimer = null, biosAnimStarted = false;
 
   let cachedRawBytes = null;
   let audioLoadPromise = null;
@@ -545,34 +555,104 @@
 
   window.__startForwardMusicFor3dAnimation = startForwardMusicFor3dAnimation;
 
+  function hideUnifiedTopSkipButton() {
+    const btn = document.getElementById(UNIFIED_SKIP_ID);
+    if (btn) {
+      btn.style.setProperty('display', 'none', 'important');
+    }
+  }
+
+  function runBiosPostAnimation() {
+    const biosStage = document.getElementById('boot-stage-bios');
+    if (!biosStage) return;
+
+    if (biosAnimTimer) {
+      clearInterval(biosAnimTimer);
+      biosAnimTimer = null;
+    }
+    biosAnimStarted = true;
+
+    const ramEl = document.getElementById('bios-ram-count');
+    const logEl = document.getElementById('bios-log-lines');
+    const syncBadge = document.getElementById('bios-sync-badge');
+
+    if (ramEl) ramEl.textContent = '640';
+    if (logEl) logEl.innerHTML = '';
+    if (syncBadge) {
+      syncBadge.textContent = 'HOST SYNC: TESTING RAM';
+      syncBadge.style.color = '#55ff55';
+    }
+
+    let ram = 640;
+    const maxRam = 65536;
+    let logIdx = 0;
+
+    biosAnimTimer = setInterval(() => {
+      if (ram < maxRam) {
+        ram = Math.min(maxRam, ram + 4096);
+        if (ramEl) ramEl.textContent = String(ram);
+        return;
+      }
+
+      if (ramEl) ramEl.textContent = String(maxRam);
+
+      if (logIdx < BIOS_POST_LOGS.length) {
+        if (logEl) {
+          const line = document.createElement('div');
+          line.textContent = BIOS_POST_LOGS[logIdx];
+          line.style.color = logIdx === BIOS_POST_LOGS.length - 1 ? '#55ff55' : '#e5e7eb';
+          line.style.fontFamily = "'Consolas', 'Courier New', monospace";
+          line.style.fontSize = '0.82rem';
+          line.style.lineHeight = '1.45';
+          logEl.appendChild(line);
+        }
+        logIdx += 1;
+        return;
+      }
+
+      if (syncBadge) {
+        syncBadge.textContent = 'HOST SYNC: BIOS HALTED';
+        syncBadge.style.color = '#ffff55';
+      }
+
+      clearInterval(biosAnimTimer);
+      biosAnimTimer = null;
+    }, 80);
+  }
+
   // 바이오스 화면까지만 노출하고 이후 단계(splash/login/desktop)로 진행하지 않도록 잠금
   function showBiosOnlyAndHaltAfterBios() {
     window.__BOOT_STOP_AT_BIOS = true;
+    hideUnifiedTopSkipButton();
+
+    if (typeof window.mountArchiveShell === 'function' && !document.getElementById('os-boot-overlay')) {
+      window.mountArchiveShell();
+    }
+
     const overlay = document.getElementById('os-boot-overlay');
     if (overlay) {
-      overlay.style.display = 'flex';
-      overlay.style.visibility = 'visible';
-      overlay.style.opacity = '1';
+      overlay.style.setProperty('display', 'flex', 'important');
+      overlay.style.setProperty('visibility', 'visible', 'important');
+      overlay.style.setProperty('opacity', '1', 'important');
     }
     const biosStage = document.getElementById('boot-stage-bios');
     if (biosStage) {
-      biosStage.style.display = 'block';
-      biosStage.style.visibility = 'visible';
-      biosStage.style.opacity = '1';
+      biosStage.style.setProperty('display', 'block', 'important');
+      biosStage.style.setProperty('visibility', 'visible', 'important');
+      biosStage.style.setProperty('opacity', '1', 'important');
       biosStage.classList.add('active', 'is-active');
     }
     ['boot-stage-splash', 'boot-stage-login', 'boot-stage-desktop'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
-        el.style.display = 'none';
-        el.style.visibility = 'hidden';
+        el.style.setProperty('display', 'none', 'important');
+        el.style.setProperty('visibility', 'hidden', 'important');
         el.classList.remove('active', 'is-active');
       }
     });
-    if (typeof window.__enterBiosOnlyMode === 'function') {
-      try { window.__enterBiosOnlyMode(); } catch {}
-    } else if (typeof window.showBiosScreen === 'function') {
-      try { window.showBiosScreen(); } catch {}
+
+    if (!biosAnimStarted || !biosAnimTimer) {
+      runBiosPostAnimation();
     }
   }
 
@@ -600,22 +680,32 @@
   window.__skipBrutalPreloaderNow = skipPreloaderImmediate;
 
   function ensureUnifiedTopSkipButton() {
-    if (document.getElementById(UNIFIED_SKIP_ID)) return;
-    const parent = document.body || document.documentElement;
-    if (!parent) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = UNIFIED_SKIP_ID;
-    btn.className = 'os-unified-top-skip-btn';
-    btn.title = '부팅 스킵 후 BIOS 화면으로 이동 (ESC)';
-    btn.setAttribute('aria-label', '부팅 스킵 후 BIOS 화면으로 이동 (ESC)');
-    btn.textContent = 'SKIP TO BIOS [ESC]';
-    btn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      skipPreloaderImmediate();
-    });
-    parent.appendChild(btn);
+    if (skippedPreload || done) {
+      hideUnifiedTopSkipButton();
+      return;
+    }
+    let btn = document.getElementById(UNIFIED_SKIP_ID);
+    if (!btn) {
+      const parent = document.body || document.documentElement;
+      if (!parent) return;
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = UNIFIED_SKIP_ID;
+      btn.className = 'os-unified-top-skip-btn';
+      btn.title = '부팅 스킵 후 BIOS 화면으로 이동 (ESC)';
+      btn.setAttribute('aria-label', '부팅 스킵 후 BIOS 화면으로 이동 (ESC)');
+      btn.textContent = 'SKIP TO BIOS [ESC]';
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        skipPreloaderImmediate();
+      });
+      parent.appendChild(btn);
+    }
+    btn.style.setProperty('top', '12px', 'important');
+    btn.style.setProperty('left', '12px', 'important');
+    btn.style.setProperty('right', 'auto', 'important');
+    btn.style.setProperty('bottom', 'auto', 'important');
   }
 
   function bindGlobalEscSkip() {
@@ -664,7 +754,7 @@
       @keyframes cardShakePunch{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-3px,-2px) rotate(-1.2deg)}50%{transform:translate(3px,2px) rotate(1.2deg)}75%{transform:translate(-2px,1px) rotate(-.6deg)}}
       @keyframes popStripeShift{0%{background-position:0 0}100%{background-position:32px 0}}
       @keyframes tapeSpineFloat{0%,100%{transform:perspective(960px) rotateX(8deg) rotateY(-12deg) rotateZ(-1.4deg) translateY(0px)}50%{transform:perspective(960px) rotateX(10deg) rotateY(-9deg) rotateZ(-0.6deg) translateY(-5px)}}
-      .os-unified-top-skip-btn{position:fixed;top:12px;right:12px;z-index:2147483647;background:#ffe600;color:#111;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:6px 12px;font-size:12px;font-weight:900;letter-spacing:.04em;cursor:pointer;font-family:'Pretendard Variable','Pretendard',monospace;line-height:1.2}
+      .os-unified-top-skip-btn{position:fixed;top:12px;left:12px;right:auto;bottom:auto;z-index:2147483647;background:#ffe600;color:#111;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:6px 12px;font-size:12px;font-weight:900;letter-spacing:.04em;cursor:pointer;font-family:'Pretendard Variable','Pretendard',monospace;line-height:1.2}
       .os-unified-top-skip-btn:hover{background:#ff2a6d;color:#fff}
       .os-unified-top-skip-btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #111}
       #${LOADER_ID}{position:fixed;inset:0;z-index:2147483640;background:#ffe600 radial-gradient(#111 1.4px,transparent 1.4px);background-size:16px 16px;color:#111;font-family:'Pretendard Variable','Pretendard',-apple-system,BlinkMacSystemFont,sans-serif;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;transform-origin:center;overflow:hidden}
@@ -700,7 +790,6 @@
       .brutal-file-item.is-active{background:#05d9e8;color:#111;font-weight:900;transform:translate(-1px,-1px);box-shadow:2px 2px 0 #111}
       .brutal-file-item.is-done{background:#111;color:#fff;font-weight:800}
 
-      /* 레트로 3D 테이프 옆면(라벨 스티커) 게이트 */
       #${TAPE_GATE_ID}{position:fixed;inset:0;z-index:2147483645;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:rgba(17,17,17,.36);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);opacity:1;transition:opacity ${TAPE_FADE_MS}ms cubic-bezier(.22,1,.36,1),backdrop-filter ${TAPE_FADE_MS}ms ease,-webkit-backdrop-filter ${TAPE_FADE_MS}ms ease;box-sizing:border-box}
       #${TAPE_GATE_ID}.is-fading{opacity:0;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);pointer-events:none}
       .retro-tape-spine-btn{position:relative;display:block;width:min(450px,92vw);padding:0;border:0;background:transparent;cursor:pointer;outline:none;transform-style:preserve-3d;animation:tapeSpineFloat 3.2s ease-in-out infinite;transition:transform .22s cubic-bezier(.22,1,.36,1),opacity ${TAPE_FADE_MS}ms ease}
