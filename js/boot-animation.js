@@ -1,19 +1,23 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — 3D CRT Animation, BIOS POST, Splash & Text SETUP
-// (Centered Compact 3D CRT Monitor, Skip/Esc Support, Safe-Area 1fr Setup, Forward BGM)
+// Policy: Top-Corner Skip + ESC Skip + Stop At BIOS (Block Post-BIOS)
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootAnimation = 'v2026.12.07-skip-esc-safe-area-1fr';
+window.__MOD_VERSIONS.bootAnimation = 'v2026.12.08-stop-at-bios-unified-skip';
 
 const ANIM_SETUP_KEY = 'myarchive95_setup_v1';
 const DEFAULT_ANIM_SETUP = { resolution: '100', theme: 'theme-teal', crt: true, sound: true };
 const THEME_CLASSES = ['theme-teal', 'theme-navy', 'theme-olive', 'theme-plum', 'theme-brick', 'theme-matrix', 'theme-grid'];
 const SETUP_RESPONSIVE_STYLE_ID = 'myarchive95-setup-overlay-style';
+const UNIFIED_SKIP_ID = 'os-unified-skip-btn';
 
-// 기존 대기 화면(CLICK TO RETRACE)이 뜨지 않도록 차단
+// 기존 대기 화면(CLICK TO RETRACE)이 뜨지 않도록 차단 및 BIOS 이후 진행 잠금
 window.mountPreClickStartScreen = function () {};
 window.__ARCHIVE_GATE_DISMISSED = true;
+if (typeof window.__BOOT_STOP_AT_BIOS !== 'boolean') {
+  window.__BOOT_STOP_AT_BIOS = true;
+}
 
 function animSafeEsc(str) {
   if (typeof window.esc === 'function') return window.esc(str);
@@ -68,6 +72,35 @@ function stopBootMusicAfterBios() {
       window.stopPreClickWaitAudio();
     }
   } catch {}
+}
+
+function triggerAnimSkipToBios() {
+  window.__BOOT_STOP_AT_BIOS = true;
+  if (typeof window.__skipBootFrontEndToLogin === 'function') {
+    window.__skipBootFrontEndToLogin();
+  } else if (typeof window.__showBiosOnlyAndHaltAfterBios === 'function') {
+    window.__showBiosOnlyAndHaltAfterBios();
+  }
+}
+
+function ensureUnifiedTopSkipButtonForAnim() {
+  if (window.__ARCHIVE_LOGGED_IN || document.getElementById(UNIFIED_SKIP_ID)) return;
+  const parent = document.body || document.documentElement;
+  if (!parent) return;
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = UNIFIED_SKIP_ID;
+  btn.textContent = 'SKIP TO BIOS >> [ESC]';
+  btn.title = '부팅 스킵 후 BIOS 화면으로 이동 (ESC)';
+  btn.style.cssText =
+    'position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:2147483647;background:#ffe600;color:#111111;border:3px solid #111111;box-shadow:4px 4px 0 #111111;padding:6px 12px;min-height:36px;font-family:"DungGeunMo","Galmuri11","Fixedsys",monospace;font-size:12px;font-weight:900;cursor:pointer;';
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    triggerAnimSkipToBios();
+  });
+  parent.appendChild(btn);
 }
 
 function ensureSetupOverlayResponsiveStyle() {
@@ -161,28 +194,6 @@ function ensureSetupOverlayResponsiveStyle() {
       font-family: inherit;
       font-weight: 700;
     }
-    .crt-skip-float-btn {
-      position: fixed;
-      top: max(12px, env(safe-area-inset-top));
-      right: max(12px, env(safe-area-inset-right));
-      z-index: 2147483647;
-      background: #ffe600;
-      color: #111111;
-      border: 3px solid #111111;
-      box-shadow: 3px 3px 0 #111111;
-      padding: 6px 12px;
-      min-height: 36px;
-      font-family: "DungGeunMo","Galmuri11","Fixedsys",monospace;
-      font-size: 12px;
-      font-weight: 900;
-      letter-spacing: 0.04em;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-    .crt-skip-float-btn:hover {
-      background: #ff2a6d;
-      color: #ffffff;
-    }
     @media (max-width: 600px) {
       #bios-text-setup-overlay {
         align-items: flex-start;
@@ -247,6 +258,7 @@ function openInitialSetupScreen(forceOpen = false, onCompleteCallback = null) {
   }
 
   ensureSetupOverlayResponsiveStyle();
+  ensureUnifiedTopSkipButtonForAnim();
   document.body.classList.add('boot-locked');
   const existingCfg = loadInitialSetup();
 
@@ -291,7 +303,7 @@ function openInitialSetupScreen(forceOpen = false, onCompleteCallback = null) {
           <div class="bios-setup-row"><label for="setup-sound-select" class="bios-setup-label">4. 시스템 사운드</label><select id="setup-sound-select" class="bios-setup-select"><option value="on" ${current.sound ? 'selected' : ''}>ENABLED (비프음/부팅음 켜기 - 기본)</option><option value="off" ${!current.sound ? 'selected' : ''}>MUTED (무음 모드)</option></select></div>
         </div>
         <div class="bios-setup-footer">
-          <span>[ENTER] 저장 및 부팅 · [ESC] 기본값 사용</span>
+          <span>[ENTER] 저장 및 부팅 · [ESC] BIOS로 이동</span>
           <div class="bios-setup-actions">
             <button type="button" id="btn-setup-default" style="background:#040826;color:#ffffff;border:1px solid #80bfff;padding:5px 10px;">기본값으로 진행</button>
             <button type="button" id="btn-setup-save" style="background:#c0c0c0;color:#000080;border:2px solid #ffffff;padding:5px 14px;">저장 및 부팅</button>
@@ -309,25 +321,29 @@ function openInitialSetupScreen(forceOpen = false, onCompleteCallback = null) {
     sound: (document.getElementById('setup-sound-select')?.value || 'on') === 'on'
   });
 
-  const finalizeSetup = cfgToSave => {
+  const finalizeSetup = (cfgToSave, isEscSkip = false) => {
     window.removeEventListener('keydown', onSetupKeyDown, true);
     applyInitialSetupToSystem(cfgToSave);
     overlay.remove();
+    if (isEscSkip) {
+      triggerAnimSkipToBios();
+      return;
+    }
     runNextAfterSetup();
   };
 
   function onSetupKeyDown(e) {
     if (!document.getElementById('bios-text-setup-overlay')) return;
     if (e.key === 'Enter' && document.activeElement?.tagName !== 'SELECT') {
-      e.preventDefault(); e.stopPropagation(); finalizeSetup(readFormValues());
-    } else if (e.key === 'Escape') {
-      e.preventDefault(); e.stopPropagation(); finalizeSetup(DEFAULT_ANIM_SETUP);
+      e.preventDefault(); e.stopPropagation(); finalizeSetup(readFormValues(), false);
+    } else if (e.key === 'Escape' || e.keyCode === 27) {
+      e.preventDefault(); e.stopPropagation(); finalizeSetup(DEFAULT_ANIM_SETUP, true);
     }
   }
 
   window.addEventListener('keydown', onSetupKeyDown, true);
-  document.getElementById('btn-setup-save')?.addEventListener('click', () => finalizeSetup(readFormValues()));
-  document.getElementById('btn-setup-default')?.addEventListener('click', () => finalizeSetup(DEFAULT_ANIM_SETUP));
+  document.getElementById('btn-setup-save')?.addEventListener('click', () => finalizeSetup(readFormValues(), false));
+  document.getElementById('btn-setup-default')?.addEventListener('click', () => finalizeSetup(DEFAULT_ANIM_SETUP, false));
 }
 
 function triggerCrtPowerOnFlash(targetEl) {
@@ -533,6 +549,7 @@ function play3dCrtMonitorAnimation(options = {}) {
     }
 
     ensureSetupOverlayResponsiveStyle();
+    ensureUnifiedTopSkipButtonForAnim();
     document.getElementById('retro-3d-crt-stage')?.remove();
     document.getElementById('pre-click-start-screen')?.remove();
     document.getElementById('pre-click-start-hit-layer')?.remove();
@@ -544,12 +561,6 @@ function play3dCrtMonitorAnimation(options = {}) {
     const stage = document.createElement('div');
     stage.id = 'retro-3d-crt-stage';
     stage.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:#000000;opacity:1;transition:opacity 0.25s ease;cursor:grab;user-select:none;touch-action:none;';
-
-    const skipBtn = document.createElement('button');
-    skipBtn.type = 'button';
-    skipBtn.className = 'crt-skip-float-btn';
-    skipBtn.textContent = 'SKIP >> [ESC]';
-    stage.appendChild(skipBtn);
 
     document.body.appendChild(stage);
 
@@ -582,24 +593,6 @@ function play3dCrtMonitorAnimation(options = {}) {
         resolve();
       }, 240);
     };
-
-    skipBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (typeof window.__skipBootFrontEndToLogin === 'function') {
-        finished = true;
-        if (typeof cleanupFn === 'function') cleanupFn();
-        if (rafId) cancelAnimationFrame(rafId);
-        if (renderer) {
-          try { renderer.dispose(); renderer.domElement?.remove(); } catch {}
-        }
-        stage.remove();
-        window.__skipBootFrontEndToLogin();
-        resolve();
-      } else {
-        finishIntro();
-      }
-    });
 
     const triggerMonitorBoot = () => {
       if (triggeredBoot || finished || window.__BOOT_SKIP_TO_DESKTOP === true) return;
@@ -659,7 +652,6 @@ function play3dCrtMonitorAnimation(options = {}) {
         };
 
         const onPointerDown = e => {
-          if (e.target === skipBtn) return;
           if (triggeredBoot || finished) return;
           triggerForwardMusicFor3dAnimation();
           isDragging = true;
@@ -838,6 +830,7 @@ function ensureBiosStageDom(overlay) {
     </div>
     <div style="margin-bottom:10px;color:#a8c8e8;">BASE MEMORY CHECK: <span id="bios-ram-count">640</span>K OK</div>
     <div id="bios-log-lines" style="display:flex;flex-direction:column;gap:4px;font-size:13px;"></div>
+    <div style="margin-top:14px;color:#ffff55;font-size:12px;">[BIOS HALT MODE] BIOS SCREEN LOCKED — POST-BIOS STAGE BLOCKED</div>
   `;
   host.appendChild(biosEl);
   return biosEl;
@@ -845,6 +838,9 @@ function ensureBiosStageDom(overlay) {
 
 function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
   if (window.__BOOT_SKIP_TO_DESKTOP === true) return;
+  window.__BOOT_STOP_AT_BIOS = true;
+  ensureUnifiedTopSkipButtonForAnim();
+
   const state = bootState || window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = { bootSeqId: seqId || 1, timers: [] });
   const activeSeqId = typeof seqId === 'number' ? seqId : (state.bootSeqId || 1);
   state.bootSeqId = activeSeqId;
@@ -861,6 +857,11 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
     biosEl.hidden = false;
   }
 
+  ['boot-stage-splash', 'boot-stage-login', 'boot-stage-desktop'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+
   applyRetroBiosViewportStyle(biosEl);
   triggerCrtPowerOnFlash(biosEl);
 
@@ -874,72 +875,26 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
   if (Array.isArray(state.timers)) { state.timers.forEach(clearTimeout); state.timers = []; }
   else { state.timers = []; }
 
-  let advancedFromBios = false;
-
-  const cleanupBiosListeners = () => {
-    biosEl?.removeEventListener('pointerdown', handleBiosInteract, true);
-    window.removeEventListener('keydown', handleBiosInteract, true);
-  };
-
-  const finishBootToDesktop = () => {
-    stopBootMusicAfterBios();
-    if (typeof window.finishDesktopLogin === 'function') {
-      try { window.finishDesktopLogin(); return; } catch {}
-    }
-    if (overlay) overlay.style.display = 'none';
-    document.body.classList.remove('boot-locked', 'pre-login-lock');
-  };
-
+  // BIOS 이후 단계(splash/login)로 넘어가지 않도록 차단
   const setStageSafe = (nextStage) => {
+    if (window.__BOOT_STOP_AT_BIOS === true && nextStage !== 'bios') {
+      state.stage = 'bios';
+      if (biosEl) biosEl.style.display = 'flex';
+      ['boot-stage-splash', 'boot-stage-login'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      return;
+    }
     state.stage = nextStage;
     if (typeof onSetStage === 'function') {
-      try { onSetStage(nextStage); return; } catch {}
-    }
-    if (nextStage === 'splash') {
-      if (biosEl) biosEl.style.display = 'none';
-      const splashEl = document.getElementById('boot-stage-splash');
-      if (splashEl) splashEl.style.display = 'flex';
-      else finishBootToDesktop();
-    } else if (nextStage === 'login') {
-      const splashEl = document.getElementById('boot-stage-splash');
-      if (splashEl) splashEl.style.display = 'none';
-      const loginEl = document.getElementById('boot-stage-login');
-      if (loginEl) loginEl.style.display = 'flex';
-      else finishBootToDesktop();
+      try { onSetStage(nextStage); } catch {}
     }
   };
-
-  const advanceToSplash = () => {
-    if (advancedFromBios || activeSeqId !== state.bootSeqId) return;
-    advancedFromBios = true;
-    cleanupBiosListeners();
-    if (state.ramInterval) { clearInterval(state.ramInterval); state.ramInterval = null; }
-    if (Array.isArray(state.timers)) { state.timers.forEach(clearTimeout); state.timers = []; }
-    if (ramEl) ramEl.textContent = '65536';
-
-    stopBootMusicAfterBios();
-    setStageSafe('splash');
-    state.timers.push(setTimeout(() => {
-      if (activeSeqId === state.bootSeqId && state.stage === 'splash') setStageSafe('login');
-    }, 1500));
-  };
-
-  function handleBiosInteract(e) {
-    if (advancedFromBios || activeSeqId !== state.bootSeqId || state.stage !== 'bios') return;
-    if (e.type === 'keydown') {
-      const key = (e.key || '').toUpperCase();
-      if (key === 'DELETE' || key === 'DEL') return;
-      e.preventDefault();
-    }
-    advanceToSplash();
-  }
-
-  biosEl?.addEventListener('pointerdown', handleBiosInteract, true);
-  window.addEventListener('keydown', handleBiosInteract, true);
 
   let ramVal = 640;
   state.ramInterval = setInterval(() => {
-    if (activeSeqId !== state.bootSeqId || advancedFromBios) { clearInterval(state.ramInterval); state.ramInterval = null; return; }
+    if (activeSeqId !== state.bootSeqId || state.stage !== 'bios') { clearInterval(state.ramInterval); state.ramInterval = null; return; }
     ramVal += 4096;
     if (ramVal >= 65536) {
       ramVal = 65536;
@@ -955,18 +910,19 @@ function runBiosPostSequenceOnly(seqId, bootState, onSetStage) {
     { delay: 760, text: 'Initializing Sound Blaster 16  ... Port 220H IRQ 5 DMA 1 [OK]', tick: true },
     { delay: 1040, text: 'Connecting Archive Host        ... Network Drive Mounted [OK]', tick: true },
     { delay: 1320, text: 'Verifying DMI Pool Data ........ Update Success', tick: false },
-    { delay: 1600, text: 'Starting MY-ARCHIVE 95...', tick: false, accent: true }
+    { delay: 1600, text: 'BIOS POST COMPLETE — HALTED AT BIOS STAGE', tick: false, accent: true }
   ];
 
   postSteps.forEach(step => {
     state.timers.push(setTimeout(() => {
-      if (activeSeqId !== state.bootSeqId || state.stage !== 'bios' || advancedFromBios || !logEl) return;
+      if (activeSeqId !== state.bootSeqId || state.stage !== 'bios' || !logEl) return;
       if (step.tick) playDriveSeekTick();
       const line = document.createElement('div');
       line.textContent = step.text;
       if (step.accent) { line.style.color = '#ffff55'; line.style.fontWeight = '900'; line.style.marginTop = '8px'; }
       logEl.appendChild(line);
       if (syncBadge && step.text.includes('Archive Host')) { syncBadge.textContent = 'ARCHIVE HOST: CONNECTED'; syncBadge.style.color = '#55ff55'; }
+      setStageSafe('bios');
     }, step.delay));
   });
 }
