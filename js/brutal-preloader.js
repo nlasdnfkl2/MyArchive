@@ -4,11 +4,12 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.brutalPreloader = 'v2026.12.07-rewind-skip-esc-fixed';
+  window.__MOD_VERSIONS.brutalPreloader = 'v2026.12.08-bios-only-top-skip-esc';
 
   const TARGET_AVG_MS = 3500, HOLD_MS = 1000, WAIT_SETUP_KEY = 'myarchive95_setup_v1';
   const LOADER_ID = 'brutal-js-preloader', STYLE_ID = 'brutal-js-preloader-style';
   const TAPE_GATE_ID = 'brutal-tape-spine-gate', TAPE_FADE_MS = 420;
+  const UNIFIED_SKIP_ID = 'os-unified-skip-btn';
   const TICKER_DURATION_SEC = 24;
   const BINARY_AUDIO_URL = './test.txt';
 
@@ -49,7 +50,8 @@
   const decodedBufferCache = new WeakMap();
   const reversedBufferCache = new WeakMap();
 
-  // 기존 대기 화면(CLICK TO RETRACE) 생성 차단 및 프리로더 완료 전 부팅 잠금
+  // BIOS 화면까지만 진행하고 이후 단계 진행을 차단하는 플래그
+  window.__BOOT_STOP_AT_BIOS = true;
   window.mountPreClickStartScreen = function () {};
   window.__ARCHIVE_GATE_DISMISSED = true;
   window.__PRELOAD_REWIND_ACTIVE = true;
@@ -543,6 +545,39 @@
 
   window.__startForwardMusicFor3dAnimation = startForwardMusicFor3dAnimation;
 
+  // 바이오스 화면까지만 노출하고 이후 단계(splash/login/desktop)로 진행하지 않도록 잠금
+  function showBiosOnlyAndHaltAfterBios() {
+    window.__BOOT_STOP_AT_BIOS = true;
+    const overlay = document.getElementById('os-boot-overlay');
+    if (overlay) {
+      overlay.style.display = 'flex';
+      overlay.style.visibility = 'visible';
+      overlay.style.opacity = '1';
+    }
+    const biosStage = document.getElementById('boot-stage-bios');
+    if (biosStage) {
+      biosStage.style.display = 'block';
+      biosStage.style.visibility = 'visible';
+      biosStage.style.opacity = '1';
+      biosStage.classList.add('active', 'is-active');
+    }
+    ['boot-stage-splash', 'boot-stage-login', 'boot-stage-desktop'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.style.display = 'none';
+        el.style.visibility = 'hidden';
+        el.classList.remove('active', 'is-active');
+      }
+    });
+    if (typeof window.__enterBiosOnlyMode === 'function') {
+      try { window.__enterBiosOnlyMode(); } catch {}
+    } else if (typeof window.showBiosScreen === 'function') {
+      try { window.showBiosScreen(); } catch {}
+    }
+  }
+
+  window.__showBiosOnlyAndHaltAfterBios = showBiosOnlyAndHaltAfterBios;
+
   function skipPreloaderImmediate() {
     if (skippedPreload && done) return;
     skippedPreload = true;
@@ -551,6 +586,7 @@
     tapeGateDismissed = true;
     loaderSequenceStarted = true;
     window.__BRUTAL_PRELOAD_DONE = true;
+    window.__BOOT_STOP_AT_BIOS = true;
     window.mountPreClickStartScreen = function () {};
     stopAllPreloadAndBootAudio();
 
@@ -558,14 +594,40 @@
     try { document.getElementById(LOADER_ID)?.remove(); } catch {}
     try { document.getElementById('retro-3d-crt-stage')?.remove(); } catch {}
 
-    if (typeof window.__skipBootFrontEndToLogin === 'function') {
-      window.__skipBootFrontEndToLogin();
-    } else if (typeof window.__startBootAfterPreloadConfirmed === 'function') {
-      window.__startBootAfterPreloadConfirmed();
-    }
+    showBiosOnlyAndHaltAfterBios();
   }
 
   window.__skipBrutalPreloaderNow = skipPreloaderImmediate;
+
+  function ensureUnifiedTopSkipButton() {
+    if (document.getElementById(UNIFIED_SKIP_ID)) return;
+    const parent = document.body || document.documentElement;
+    if (!parent) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = UNIFIED_SKIP_ID;
+    btn.className = 'os-unified-top-skip-btn';
+    btn.title = '부팅 스킵 후 BIOS 화면으로 이동 (ESC)';
+    btn.setAttribute('aria-label', '부팅 스킵 후 BIOS 화면으로 이동 (ESC)');
+    btn.textContent = 'SKIP TO BIOS [ESC]';
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      skipPreloaderImmediate();
+    });
+    parent.appendChild(btn);
+  }
+
+  function bindGlobalEscSkip() {
+    if (window.__OS_UNIFIED_ESC_BOUND) return;
+    window.__OS_UNIFIED_ESC_BOUND = true;
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' || ev.keyCode === 27) {
+        ev.preventDefault();
+        skipPreloaderImmediate();
+      }
+    }, true);
+  }
 
   function getShuffledEntries() {
     const arr = FILE_WEIGHTS.slice();
@@ -602,6 +664,9 @@
       @keyframes cardShakePunch{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-3px,-2px) rotate(-1.2deg)}50%{transform:translate(3px,2px) rotate(1.2deg)}75%{transform:translate(-2px,1px) rotate(-.6deg)}}
       @keyframes popStripeShift{0%{background-position:0 0}100%{background-position:32px 0}}
       @keyframes tapeSpineFloat{0%,100%{transform:perspective(960px) rotateX(8deg) rotateY(-12deg) rotateZ(-1.4deg) translateY(0px)}50%{transform:perspective(960px) rotateX(10deg) rotateY(-9deg) rotateZ(-0.6deg) translateY(-5px)}}
+      .os-unified-top-skip-btn{position:fixed;top:12px;right:12px;z-index:2147483647;background:#ffe600;color:#111;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:6px 12px;font-size:12px;font-weight:900;letter-spacing:.04em;cursor:pointer;font-family:'Pretendard Variable','Pretendard',monospace;line-height:1.2}
+      .os-unified-top-skip-btn:hover{background:#ff2a6d;color:#fff}
+      .os-unified-top-skip-btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #111}
       #${LOADER_ID}{position:fixed;inset:0;z-index:2147483640;background:#ffe600 radial-gradient(#111 1.4px,transparent 1.4px);background-size:16px 16px;color:#111;font-family:'Pretendard Variable','Pretendard',-apple-system,BlinkMacSystemFont,sans-serif;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;transform-origin:center;overflow:hidden}
       #${LOADER_ID}.is-tape-gated .brutal-ticker-strip,
       #${LOADER_ID}.is-tape-gated .brutal-center-wrap{filter:blur(7px) saturate(.88);transform:scale(1.02);transition:filter .35s ease,transform .35s ease;pointer-events:none;user-select:none}
@@ -614,10 +679,6 @@
       .brutal-loader-card.is-punching{animation:cardShakePunch .24s cubic-bezier(.22,1,.36,1)}
       .brutal-loader-card.is-complete{background:#e9ffe8}
       .brutal-loader-top{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:3px solid #111;padding-bottom:12px;margin-bottom:16px;flex-wrap:wrap}
-      .brutal-loader-top-right{display:inline-flex;align-items:center;gap:6px}
-      .brutal-skip-btn{background:#ffe600;color:#111;border:3px solid #111;box-shadow:3px 3px 0 #111;padding:3px 9px;font-size:11px;font-weight:900;letter-spacing:.04em;cursor:pointer;font-family:inherit;line-height:1.2}
-      .brutal-skip-btn:hover{background:#ff2a6d;color:#fff}
-      .brutal-skip-btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
       .brutal-loader-badge{background:#ff2a6d;color:#fff;border:3px solid #111;box-shadow:3px 3px 0 #111;padding:4px 10px;font-size:12px;font-weight:900;letter-spacing:.05em}
       .brutal-loader-badge.is-complete{background:#111;color:#39ff14}
       .brutal-loader-pct{background:#05d9e8;color:#111;border:3px solid #111;box-shadow:3px 3px 0 #111;padding:3px 10px;font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
@@ -642,8 +703,6 @@
       /* 레트로 3D 테이프 옆면(라벨 스티커) 게이트 */
       #${TAPE_GATE_ID}{position:fixed;inset:0;z-index:2147483645;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:rgba(17,17,17,.36);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);opacity:1;transition:opacity ${TAPE_FADE_MS}ms cubic-bezier(.22,1,.36,1),backdrop-filter ${TAPE_FADE_MS}ms ease,-webkit-backdrop-filter ${TAPE_FADE_MS}ms ease;box-sizing:border-box}
       #${TAPE_GATE_ID}.is-fading{opacity:0;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);pointer-events:none}
-      .retro-tape-gate-skip{background:#fff;color:#111;border:2.5px solid #111;box-shadow:3px 3px 0 #111;padding:6px 12px;font-size:11px;font-weight:900;letter-spacing:.05em;cursor:pointer;font-family:var(--font-mono,'Consolas','Courier New',monospace)}
-      .retro-tape-gate-skip:hover{background:#ffe600}
       .retro-tape-spine-btn{position:relative;display:block;width:min(450px,92vw);padding:0;border:0;background:transparent;cursor:pointer;outline:none;transform-style:preserve-3d;animation:tapeSpineFloat 3.2s ease-in-out infinite;transition:transform .22s cubic-bezier(.22,1,.36,1),opacity ${TAPE_FADE_MS}ms ease}
       .retro-tape-spine-btn:hover{animation-play-state:paused;transform:perspective(960px) rotateX(5deg) rotateY(-6deg) rotateZ(0deg) translateY(-4px) scale(1.02)}
       .retro-tape-spine-btn:active,.retro-tape-spine-btn.is-clicked{animation-play-state:paused;transform:perspective(960px) rotateX(10deg) rotateY(-12deg) rotateZ(-1.4deg) translate(4px,6px) scale(.97)}
@@ -672,6 +731,8 @@
   function mount(files) {
     if (skippedPreload || done) return;
     injectStyle();
+    bindGlobalEscSkip();
+    ensureUnifiedTopSkipButton();
     const parent = document.body || document.documentElement;
     if (!parent) return;
     let el = document.getElementById(LOADER_ID);
@@ -691,16 +752,13 @@
         <div class="brutal-loader-card" id="brutal-loader-card">
           <div class="brutal-loader-top">
             <span class="brutal-loader-badge" id="brutal-loader-badge">WIN95 MODULE LOADER</span>
-            <div class="brutal-loader-top-right">
-              <button type="button" class="brutal-skip-btn" id="brutal-skip-all-btn" title="부팅 앞부분 일괄 스킵 (Esc)">SKIP &gt;&gt;</button>
-              <span class="brutal-loader-pct" id="brutal-loader-pct">0%</span>
-            </div>
+            <span class="brutal-loader-pct" id="brutal-loader-pct">0%</span>
           </div>
           <h1 class="brutal-loader-title" id="brutal-loader-title">WIN95 SYSTEM MODULES LOADING</h1>
           <div class="brutal-bar-stage">
             <div class="brutal-speech-bubble" id="brutal-speech-bubble">✓ LOADING MODULE...</div>
             <div class="popart-progress-track"><div class="popart-progress-fill" id="brutal-loader-fill"></div></div>
-            <div class="brutal-complete-stamp" id="brutal-complete-stamp">★ WIN95 SYSTEM MODULES READY — LAUNCHING MY-ARCHIVE 95 ★</div>
+            <div class="brutal-complete-stamp" id="brutal-complete-stamp">★ WIN95 SYSTEM MODULES READY — LAUNCHING BIOS ★</div>
           </div>
           <div class="brutal-file-list" id="brutal-loader-list">
             ${files.map((f, i) => `<div class="brutal-file-item" data-file-idx="${i}" title="${f}">${formatModuleLabel(f)}</div>`).join('')}
@@ -710,11 +768,6 @@
       <div class="brutal-ticker-strip" aria-hidden="true"><div class="brutal-ticker-track" style="animation-direction:reverse">${buildTicker(files)}</div></div>
     `;
     parent.appendChild(el);
-    el.querySelector('#brutal-skip-all-btn')?.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      skipPreloaderImmediate();
-    });
   }
 
   function startLoaderSequenceIfReady() {
@@ -739,6 +792,8 @@
   function mountTapeSpineGate(files) {
     if (skippedPreload || done) return;
     injectStyle();
+    bindGlobalEscSkip();
+    ensureUnifiedTopSkipButton();
     mount(files);
     const parent = document.body || document.documentElement;
     if (!parent || tapeGateDismissed || document.getElementById(TAPE_GATE_ID)) return;
@@ -766,14 +821,7 @@
           <span class="retro-tape-screw" aria-hidden="true"></span>
         </span>
       </button>
-      <button type="button" class="retro-tape-gate-skip" id="retro-tape-skip-btn">SKIP &gt;&gt; [ESC]</button>
     `;
-
-    gate.querySelector('#retro-tape-skip-btn')?.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      skipPreloaderImmediate();
-    }, { once: true });
 
     let triggered = false;
     const onActivate = (ev) => {
@@ -877,22 +925,14 @@
     if (skippedPreload || window.__BOOT_SKIP_TO_DESKTOP === true) return;
     window.__BRUTAL_PRELOAD_DONE = true;
     window.mountPreClickStartScreen = function () {};
-    stopRewindAudio();
-    startForwardMusicFor3dAnimation();
-
-    if (typeof window.__startBootAfterPreloadConfirmed === 'function') {
-      window.__startBootAfterPreloadConfirmed();
-    } else if (typeof window.__enterBootAfterStartClick === 'function') {
-      window.__enterBootAfterStartClick();
-    } else if (typeof window.play3dCrtMonitorAnimation === 'function') {
-      window.play3dCrtMonitorAnimation({ alreadyClicked: true, autoStart: true });
-    }
+    stopAllPreloadAndBootAudio();
+    showBiosOnlyAndHaltAfterBios();
   }
 
   function powerOffNow() {
     if (skippedPreload || done) return;
     done = true;
-    stopRewindAudio();
+    stopAllPreloadAndBootAudio();
     const el = document.getElementById(LOADER_ID);
     if (!el) return triggerNextScreen();
 
@@ -953,16 +993,25 @@
   estimatedBootMs = estimateTotalBootMs(durations);
   window.__PRELOAD_ESTIMATED_BOOT_MS = estimatedBootMs;
 
+  bindGlobalEscSkip();
   ensureBinaryAudioBytes().catch(() => {});
 
-  if (document.body) {
+  const initGate = () => {
+    bindGlobalEscSkip();
+    ensureUnifiedTopSkipButton();
     mountTapeSpineGate(files);
+  };
+
+  if (document.body) {
+    initGate();
   } else {
-    document.addEventListener('DOMContentLoaded', () => mountTapeSpineGate(files), { once: true });
+    document.addEventListener('DOMContentLoaded', initGate, { once: true });
   }
 
   window.addEventListener('load', () => {
     if (skippedPreload || done) return;
+    bindGlobalEscSkip();
+    ensureUnifiedTopSkipButton();
     mount(files);
     if (!tapeGateDismissed) return;
     startLoaderSequenceIfReady();
