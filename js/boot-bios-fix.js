@@ -4,9 +4,10 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootBiosFix = 'v2026.12.08-bios-anim-clean-skip';
+  window.__MOD_VERSIONS.bootBiosFix = 'v2026.12.08-bios-anim-clean-skip-v2';
 
-  const SKIP_BTN_ID = 'bios-skip-to-bios-btn';
+  const SKIP_BTN_ID = 'os-unified-skip-btn';
+  const LEGACY_SKIP_IDS = new Set(['bios-skip-to-bios-btn']);
   let biosAnimRunning = false;
   let biosAnimTimer = null;
 
@@ -17,6 +18,14 @@
     'Checking RTC & CMOS NVRAM ... OK',
     'Mounting Virtual Drive C: ... C:\\MY-ARCHIVE\\EXPLORER.EXE',
     'BIOS POST COMPLETED. SYSTEM READY.'
+  ];
+
+  const PRELOADER_SELECTORS = [
+    '#brutal-js-preloader',
+    '#brutal-tape-spine-gate',
+    '#brutal-preloader',
+    '.brutal-preloader',
+    '[data-preloader]'
   ];
 
   function isElementVisible(el) {
@@ -31,12 +40,13 @@
 
   function findLegacySkipButtons() {
     const candidates = Array.from(
-      document.querySelectorAll('button, [role="button"], a')
+      document.querySelectorAll('button, [role="button"], a, .boot-stage-skip-btn')
     );
     return candidates.filter(el => {
       if (!el || el.id === SKIP_BTN_ID) return false;
+      if (LEGACY_SKIP_IDS.has(el.id)) return true;
       const txt = (el.textContent || '').trim().toUpperCase();
-      return txt.includes('SKIP TO BIOS');
+      return txt.includes('SKIP TO BIOS') || txt.includes('SKIP');
     });
   }
 
@@ -48,27 +58,33 @@
     });
   }
 
+  function hideUnifiedSkipButton() {
+    const btn = document.getElementById(SKIP_BTN_ID);
+    if (btn) {
+      btn.style.setProperty('display', 'none', 'important');
+    }
+  }
+
   function isBiosStageActive() {
+    if (window.__ARCHIVE_LOGGED_IN) return false;
     const biosEl = document.getElementById('boot-stage-bios');
     if (isElementVisible(biosEl)) return true;
     return String(window.__BOOT_STAGE || window.BOOT_STAGE || '').toLowerCase() === 'bios';
   }
 
   function isPreBiosStageActive() {
-    if (isBiosStageActive()) return false;
+    if (window.__ARCHIVE_LOGGED_IN || isBiosStageActive()) return false;
 
-    const preloaderSelectors = [
-      '#brutal-preloader',
-      '.brutal-preloader',
-      '[data-preloader]',
+    const stageSelectors = [
+      ...PRELOADER_SELECTORS,
       '#boot-stage-splash',
       '#boot-stage-login'
     ];
-    const hasVisiblePre = preloaderSelectors.some(sel => {
+    const hasVisibleStage = stageSelectors.some(sel => {
       const node = document.querySelector(sel);
       return node && isElementVisible(node);
     });
-    if (hasVisiblePre) return true;
+    if (hasVisibleStage) return true;
 
     const overlay = document.getElementById('os-boot-overlay');
     return Boolean(
@@ -81,8 +97,16 @@
   function ensureSkipButton() {
     hideLegacySkipButtons();
 
+    if (window.__ARCHIVE_LOGGED_IN || isBiosStageActive() || !isPreBiosStageActive()) {
+      hideUnifiedSkipButton();
+      return;
+    }
+
     let btn = document.getElementById(SKIP_BTN_ID);
     if (!btn) {
+      const parent = document.body || document.documentElement;
+      if (!parent) return;
+
       btn = document.createElement('button');
       btn.type = 'button';
       btn.id = SKIP_BTN_ID;
@@ -93,42 +117,43 @@
         e.stopPropagation();
         triggerSkipToBios();
       });
-      document.body.appendChild(btn);
+      parent.appendChild(btn);
     }
 
-    btn.style.position = 'fixed';
-    btn.style.top = '12px';
-    btn.style.left = '12px';
-    btn.style.right = 'auto';
-    btn.style.bottom = 'auto';
-    btn.style.zIndex = '2147483647';
-    btn.style.padding = '6px 10px';
-    btn.style.background = '#ffff00';
-    btn.style.color = '#111111';
-    btn.style.border = '2px solid #111111';
-    btn.style.boxShadow = '2px 2px 0 #111111';
-    btn.style.fontFamily = "'Consolas', 'Courier New', monospace";
-    btn.style.fontSize = '12px';
-    btn.style.fontWeight = '900';
-    btn.style.cursor = 'pointer';
-    btn.style.lineHeight = '1.2';
+    btn.style.setProperty('position', 'fixed', 'important');
+    btn.style.setProperty('top', 'max(12px, env(safe-area-inset-top))', 'important');
+    btn.style.setProperty('left', 'max(12px, env(safe-area-inset-left))', 'important');
+    btn.style.setProperty('right', 'auto', 'important');
+    btn.style.setProperty('bottom', 'auto', 'important');
+    btn.style.setProperty('z-index', '2147483647', 'important');
+    btn.style.setProperty('padding', '6px 10px', 'important');
+    btn.style.setProperty('min-height', '34px', 'important');
+    btn.style.setProperty('background', '#ffff00', 'important');
+    btn.style.setProperty('color', '#111111', 'important');
+    btn.style.setProperty('border', '2px solid #111111', 'important');
+    btn.style.setProperty('box-shadow', '2px 2px 0 #111111', 'important');
+    btn.style.setProperty('font-family', "'Consolas', 'Courier New', monospace", 'important');
+    btn.style.setProperty('font-size', '12px', 'important');
+    btn.style.setProperty('font-weight', '900', 'important');
+    btn.style.setProperty('cursor', 'pointer', 'important');
+    btn.style.setProperty('line-height', '1.2', 'important');
+    btn.style.setProperty('display', 'inline-flex', 'important');
+    btn.style.setProperty('align-items', 'center', 'important');
+    btn.style.setProperty('justify-content', 'center', 'important');
+  }
 
-    if (isBiosStageActive() || !isPreBiosStageActive()) {
-      btn.style.display = 'none';
-    } else {
-      btn.style.display = 'inline-flex';
-      btn.style.alignItems = 'center';
-      btn.style.justifyContent = 'center';
-    }
+  function stopBootAudioSafely() {
+    try { window.stopPreClickWaitAudio?.(); } catch {}
+    try { window.__stopBootForwardMusic?.(); } catch {}
+    try { window.__stopWaitMusicForBios?.(); } catch {}
   }
 
   function forceHidePreloaders() {
     const selectors = [
-      '#brutal-preloader',
-      '.brutal-preloader',
-      '[data-preloader]',
+      ...PRELOADER_SELECTORS,
       '#boot-stage-splash',
-      '#boot-stage-login'
+      '#boot-stage-login',
+      '#boot-stage-desktop'
     ];
     selectors.forEach(sel => {
       document.querySelectorAll(sel).forEach(el => {
@@ -141,19 +166,25 @@
   }
 
   function showBiosOverlay() {
+    window.__BRUTAL_PRELOAD_DONE = true;
+    window.__ARCHIVE_GATE_DISMISSED = true;
     window.__BOOT_STOP_AT_BIOS = true;
     window.__BOOT_STAGE = 'bios';
 
+    stopBootAudioSafely();
+
     if (typeof window.mountArchiveShell === 'function' && !document.getElementById('os-boot-overlay')) {
-      window.mountArchiveShell();
+      try { window.mountArchiveShell(); } catch {}
     }
 
+    document.body?.classList.add('boot-locked', 'pre-login-lock');
     forceHidePreloaders();
 
     const overlay = document.getElementById('os-boot-overlay');
     const biosEl = document.getElementById('boot-stage-bios');
 
     if (overlay) {
+      overlay.classList.remove('boot-fade-out');
       overlay.style.setProperty('display', 'flex', 'important');
       overlay.style.setProperty('visibility', 'visible', 'important');
       overlay.style.setProperty('opacity', '1', 'important');
@@ -162,7 +193,8 @@
     }
 
     if (biosEl) {
-      biosEl.style.setProperty('display', 'block', 'important');
+      biosEl.classList.add('active', 'is-active');
+      biosEl.style.setProperty('display', 'flex', 'important');
       biosEl.style.setProperty('visibility', 'visible', 'important');
       biosEl.style.setProperty('opacity', '1', 'important');
     }
@@ -262,11 +294,12 @@
     }
   }
 
-  // 기존 리스너가 ESC를 막거나 멈추는 경우를 대비해 capture 단계에서 우선 처리
   window.addEventListener(
     'keydown',
     e => {
       if (e.key === 'Escape' || e.keyCode === 27) {
+        if (document.getElementById('bios-text-setup-overlay')) return;
+        if (window.__ARCHIVE_LOGGED_IN) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         triggerSkipToBios();
@@ -277,7 +310,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     if (typeof window.mountArchiveShell === 'function' && !document.getElementById('os-boot-overlay')) {
-      window.mountArchiveShell();
+      try { window.mountArchiveShell(); } catch {}
     }
     syncUiState();
 
@@ -297,6 +330,7 @@
   window.BootBiosFix = {
     skipToBios: triggerSkipToBios,
     playBiosAnimation: () => startBiosAnimation(true),
+    showBiosOverlay,
     sync: syncUiState
   };
 })();
