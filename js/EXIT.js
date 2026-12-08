@@ -5,14 +5,16 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.exitLibrarianWorld = 'v2026.11.30-neobrutal-2d3d-pure-gaze';
+  window.__MOD_VERSIONS.exitLibrarianWorld = 'v2026.12.08-desktop-corner-icon';
 
-  const EXIT_ICON_ID = 'myarchive95-exit-emergency-icon';
+  const EXIT_ICON_ID = 'icon-exit';
+  const LEGACY_EXIT_ICON_ID = 'myarchive95-exit-emergency-icon';
   const EXIT_STAGE_ID = 'myarchive95-exit-librarian-stage';
   const EXIT_STYLE_ID = 'myarchive95-exit-librarian-style';
 
   let __threePromise = null;
   let __activeSession = null;
+  let __desktopObserver = null;
 
   function isWorldSoundEnabled() {
     if (typeof window.__WIN95_SOUND_ENABLED === 'boolean') return window.__WIN95_SOUND_ENABLED;
@@ -237,48 +239,80 @@
     const style = document.createElement('style');
     style.id = EXIT_STYLE_ID;
     style.textContent = `
-      #${EXIT_ICON_ID} {
-        position: fixed;
-        right: 10px;
-        bottom: 44px;
-        z-index: 9500;
-        width: 64px;
-        padding: 5px 4px 4px;
-        background: #ffe600;
-        color: #111111;
-        border: 3px solid #111111;
-        box-shadow: 4px 4px 0 #111111;
+      #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon {
+        position: absolute;
+        right: 14px;
+        bottom: 14px;
+        left: auto;
+        top: auto;
+        z-index: 1;
+        width: 72px;
+        padding: 4px 2px;
+        margin: 0;
+        background: transparent;
+        border: 1px solid transparent;
+        box-shadow: none;
+        border-radius: 0;
+        color: #ffffff;
         font-family: "DungGeunMo", "Galmuri11", "Fixedsys", monospace;
-        font-size: 11px;
-        font-weight: 900;
-        letter-spacing: 0.04em;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.25;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 3px;
+        gap: 4px;
         cursor: pointer;
         user-select: none;
-        transition: transform 0.08s steps(2), box-shadow 0.08s steps(2), background 0.12s steps(2);
+        text-align: center;
+        -webkit-tap-highlight-color: transparent;
       }
-      #${EXIT_ICON_ID}:hover {
-        background: #39ff14;
-        transform: translate(-1px, -1px);
-        box-shadow: 5px 5px 0 #111111;
+      #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon .exit-icon-graphic {
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        filter: drop-shadow(1px 1px 0 #000000);
+        pointer-events: none;
       }
-      #${EXIT_ICON_ID}:active {
-        transform: translate(3px, 3px);
-        box-shadow: 1px 1px 0 #111111;
+      #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon .exit-icon-label {
+        display: inline-block;
+        padding: 1px 4px;
+        color: #ffffff;
+        background: transparent;
+        border: 1px solid transparent;
+        text-shadow: 1px 1px 0 #000000, -1px -1px 0 rgba(0, 0, 0, 0.45);
+        letter-spacing: 0.03em;
+        word-break: keep-all;
+        pointer-events: none;
       }
-      #${EXIT_ICON_ID}.is-hidden-in-world {
+      #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon:hover .exit-icon-label {
+        background: rgba(0, 0, 128, 0.55);
+      }
+      #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon:focus-visible,
+      #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon:active {
+        outline: none;
+      }
+      #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon:focus-visible .exit-icon-label,
+      #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon:active .exit-icon-label {
+        background: #000080;
+        color: #ffffff;
+        border: 1px dotted #ffff00;
+        text-shadow: none;
+      }
+      #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon:active .exit-icon-graphic {
+        transform: translate(1px, 1px);
+      }
+      #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon.is-hidden-in-world {
         display: none !important;
       }
       @media (max-width: 768px) {
-        #${EXIT_ICON_ID} {
-          right: 8px;
-          bottom: 54px;
-          width: 56px;
-          font-size: 10px;
+        #desktop-area #${EXIT_ICON_ID}.exit-desktop-icon {
+          right: 10px;
+          width: 64px;
+          font-size: 11px;
         }
       }
 
@@ -415,36 +449,95 @@
 
   function createExitSignSvg() {
     return `
-      <svg width="32" height="24" viewBox="0 0 32 24" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="0" y="0" width="32" height="24" fill="#111111"/>
-        <rect x="2" y="2" width="28" height="20" fill="#00c853"/>
+      <svg width="32" height="26" viewBox="0 0 32 26" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="0" y="0" width="32" height="26" fill="#111111"/>
+        <rect x="1" y="1" width="30" height="1" fill="#ffffff"/>
+        <rect x="1" y="1" width="1" height="24" fill="#ffffff"/>
+        <rect x="2" y="2" width="28" height="22" fill="#00a844"/>
         <rect x="6" y="5" width="4" height="4" fill="#ffffff"/>
-        <path fill="#ffffff" d="M5 10h6v6H9v5H7v-5H5v-6zm8 1h7v-2l5 3-5 3v-2h-7v-2z"/>
+        <path fill="#ffffff" d="M5 10h6v6H9v6H7v-6H5v-6zm8 2h7v-2l6 3.5-6 3.5v-2h-7v-3z"/>
       </svg>
     `;
   }
 
-  function ensureBottomRightExitIcon() {
-    injectExitStyles();
-    if (document.getElementById(EXIT_ICON_ID)) return;
+  function updateExitDesktopIconOffset() {
+    const icon = document.getElementById(EXIT_ICON_ID);
+    const desktopArea = document.getElementById('desktop-area');
+    if (!icon || !desktopArea) return;
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = EXIT_ICON_ID;
-    btn.title = 'EXIT';
-    btn.setAttribute('aria-label', 'EXIT');
-    btn.innerHTML = `${createExitSignSvg()}<span>EXIT</span>`;
+    const desktopRect = desktopArea.getBoundingClientRect();
+    const taskbar = document.querySelector('.os-taskbar');
+    let bottomOffset = 14;
 
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (typeof window.playRetroTone === 'function') {
-        try { window.playRetroTone('open'); } catch {}
+    if (taskbar && desktopRect.height > 0) {
+      const taskbarRect = taskbar.getBoundingClientRect();
+      if (taskbarRect.height > 0 && desktopRect.bottom > taskbarRect.top) {
+        bottomOffset = Math.max(14, Math.round(desktopRect.bottom - taskbarRect.top) + 12);
       }
-      enterLibrarianWorld();
+    }
+
+    icon.style.bottom = `${bottomOffset}px`;
+  }
+
+  function mountDesktopCornerExitIcon() {
+    injectExitStyles();
+    document.getElementById(LEGACY_EXIT_ICON_ID)?.remove();
+
+    const desktopArea = document.getElementById('desktop-area');
+    if (!desktopArea) return false;
+
+    if (window.getComputedStyle(desktopArea).position === 'static') {
+      desktopArea.style.position = 'relative';
+    }
+
+    let icon = document.getElementById(EXIT_ICON_ID);
+    if (!icon) {
+      icon = document.createElement('button');
+      icon.type = 'button';
+      icon.id = EXIT_ICON_ID;
+      icon.className = 'desktop-icon exit-desktop-icon';
+      icon.title = 'EXIT';
+      icon.setAttribute('aria-label', 'EXIT');
+      icon.innerHTML = `<span class="exit-icon-graphic">${createExitSignSvg()}</span><span class="exit-icon-label">EXIT</span>`;
+    } else {
+      icon.classList.add('desktop-icon', 'exit-desktop-icon');
+    }
+
+    if (!icon.__exitWorldBound) {
+      icon.__exitWorldBound = true;
+      icon.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof window.playRetroTone === 'function') {
+          try { window.playRetroTone('open'); } catch {}
+        }
+        enterLibrarianWorld();
+      });
+    }
+
+    if (icon.parentElement !== desktopArea) {
+      desktopArea.appendChild(icon);
+    }
+
+    updateExitDesktopIconOffset();
+    return true;
+  }
+
+  function ensureDesktopExitIconMounted() {
+    if (mountDesktopCornerExitIcon()) return;
+    if (__desktopObserver || typeof MutationObserver !== 'function') return;
+
+    const root = document.body || document.documentElement;
+    if (!root) return;
+
+    __desktopObserver = new MutationObserver(() => {
+      if (mountDesktopCornerExitIcon() && __desktopObserver) {
+        __desktopObserver.disconnect();
+        __desktopObserver = null;
+      }
     });
 
-    document.body.appendChild(btn);
+    __desktopObserver.observe(root, { childList: true, subtree: true });
   }
 
   function setExitIconVisibleInWorld(inWorld) {
@@ -768,6 +861,7 @@
 
     session.stageEl?.remove();
     setExitIconVisibleInWorld(false);
+    updateExitDesktopIconOffset();
 
     if (typeof window.playRetroTone === 'function') {
       try { window.playRetroTone('close'); } catch {}
@@ -991,13 +1085,16 @@
     });
   }
 
+  window.addEventListener('resize', updateExitDesktopIconOffset, { passive: true });
+  window.addEventListener('orientationchange', updateExitDesktopIconOffset, { passive: true });
+
   document.addEventListener('DOMContentLoaded', () => {
-    ensureBottomRightExitIcon();
+    ensureDesktopExitIconMounted();
     bindExistingExitTriggers();
   });
 
   window.addEventListener('load', () => {
-    ensureBottomRightExitIcon();
+    ensureDesktopExitIconMounted();
     bindExistingExitTriggers();
   }, { once: true });
 
