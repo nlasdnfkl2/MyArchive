@@ -4,10 +4,10 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.bootBiosFix = 'v2026.12.08-bios-anim-topleft-skip';
+  window.__MOD_VERSIONS.bootBiosFix = 'v2026.12.08-bios-anim-clean-skip';
 
   const SKIP_BTN_ID = 'bios-skip-to-bios-btn';
-  let biosAnimStarted = false;
+  let biosAnimRunning = false;
   let biosAnimTimer = null;
 
   const BIOS_LOG_ENTRIES = [
@@ -29,12 +29,29 @@
     return rect.width > 0 && rect.height > 0;
   }
 
+  function findLegacySkipButtons() {
+    const candidates = Array.from(
+      document.querySelectorAll('button, [role="button"], a')
+    );
+    return candidates.filter(el => {
+      if (!el || el.id === SKIP_BTN_ID) return false;
+      const txt = (el.textContent || '').trim().toUpperCase();
+      return txt.includes('SKIP TO BIOS');
+    });
+  }
+
+  function hideLegacySkipButtons() {
+    findLegacySkipButtons().forEach(btn => {
+      btn.style.setProperty('display', 'none', 'important');
+      btn.style.setProperty('visibility', 'hidden', 'important');
+      btn.style.setProperty('pointer-events', 'none', 'important');
+    });
+  }
+
   function isBiosStageActive() {
     const biosEl = document.getElementById('boot-stage-bios');
     if (isElementVisible(biosEl)) return true;
-
-    const stage = String(window.__BOOT_STAGE || window.BOOT_STAGE || '').toLowerCase();
-    return stage === 'bios';
+    return String(window.__BOOT_STAGE || window.BOOT_STAGE || '').toLowerCase() === 'bios';
   }
 
   function isPreBiosStageActive() {
@@ -51,20 +68,19 @@
       const node = document.querySelector(sel);
       return node && isElementVisible(node);
     });
-
     if (hasVisiblePre) return true;
 
-    // 초기 부팅 잠금 상태이고 아직 BIOS가 안 떴다면 스킵 버튼 노출
     const overlay = document.getElementById('os-boot-overlay');
-    const isBootLocked =
+    return Boolean(
       document.body.classList.contains('boot-locked') ||
       document.body.classList.contains('pre-login-lock') ||
-      (overlay && isElementVisible(overlay));
-
-    return Boolean(isBootLocked);
+      (overlay && isElementVisible(overlay))
+    );
   }
 
   function ensureSkipButton() {
+    hideLegacySkipButtons();
+
     let btn = document.getElementById(SKIP_BTN_ID);
     if (!btn) {
       btn = document.createElement('button');
@@ -72,11 +88,14 @@
       btn.id = SKIP_BTN_ID;
       btn.textContent = 'SKIP TO BIOS';
       btn.setAttribute('aria-label', 'SKIP TO BIOS');
-      btn.addEventListener('click', triggerSkipToBios);
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerSkipToBios();
+      });
       document.body.appendChild(btn);
     }
 
-    // 항상 왼쪽 상단 고정
     btn.style.position = 'fixed';
     btn.style.top = '12px';
     btn.style.left = '12px';
@@ -94,7 +113,6 @@
     btn.style.cursor = 'pointer';
     btn.style.lineHeight = '1.2';
 
-    // BIOS 화면이 되면 숨김 처리
     if (isBiosStageActive() || !isPreBiosStageActive()) {
       btn.style.display = 'none';
     } else {
@@ -104,43 +122,56 @@
     }
   }
 
+  function forceHidePreloaders() {
+    const selectors = [
+      '#brutal-preloader',
+      '.brutal-preloader',
+      '[data-preloader]',
+      '#boot-stage-splash',
+      '#boot-stage-login'
+    ];
+    selectors.forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => {
+        if (el.id === 'os-boot-overlay' || el.id === 'boot-stage-bios') return;
+        el.style.setProperty('display', 'none', 'important');
+        el.style.setProperty('visibility', 'hidden', 'important');
+        el.style.setProperty('opacity', '0', 'important');
+      });
+    });
+  }
+
   function showBiosOverlay() {
+    window.__BOOT_STOP_AT_BIOS = true;
+    window.__BOOT_STAGE = 'bios';
+
+    if (typeof window.mountArchiveShell === 'function' && !document.getElementById('os-boot-overlay')) {
+      window.mountArchiveShell();
+    }
+
+    forceHidePreloaders();
+
     const overlay = document.getElementById('os-boot-overlay');
     const biosEl = document.getElementById('boot-stage-bios');
-    const splashEl = document.getElementById('boot-stage-splash');
-    const loginEl = document.getElementById('boot-stage-login');
-
-    if (splashEl) splashEl.style.display = 'none';
-    if (loginEl) loginEl.style.display = 'none';
 
     if (overlay) {
-      overlay.style.display = 'flex';
-      overlay.style.alignItems = 'center';
-      overlay.style.justifyContent = 'center';
-      overlay.style.background = '#000000';
+      overlay.style.setProperty('display', 'flex', 'important');
+      overlay.style.setProperty('visibility', 'visible', 'important');
+      overlay.style.setProperty('opacity', '1', 'important');
+      overlay.style.setProperty('z-index', '200000', 'important');
+      overlay.style.setProperty('background', '#000000', 'important');
     }
 
     if (biosEl) {
-      biosEl.style.display = 'block';
-      biosEl.style.visibility = 'visible';
-      biosEl.style.opacity = '1';
+      biosEl.style.setProperty('display', 'block', 'important');
+      biosEl.style.setProperty('visibility', 'visible', 'important');
+      biosEl.style.setProperty('opacity', '1', 'important');
     }
 
-    // 프리로더 요소가 남아 있다면 숨김
-    ['#brutal-preloader', '.brutal-preloader', '[data-preloader]'].forEach(sel => {
-      document.querySelectorAll(sel).forEach(el => {
-        el.style.display = 'none';
-      });
-    });
-
-    startBiosAnimationIfNeeded();
+    startBiosAnimation(true);
     syncUiState();
   }
 
   function triggerSkipToBios() {
-    window.__BOOT_STOP_AT_BIOS = true;
-    window.__BOOT_STAGE = 'bios';
-
     if (typeof window.skipToBios === 'function') {
       try {
         window.skipToBios();
@@ -150,30 +181,28 @@
         window.showBiosStage();
       } catch {}
     }
-
     showBiosOverlay();
   }
 
-  function startBiosAnimationIfNeeded() {
+  function startBiosAnimation(forceRestart = false) {
     const biosEl = document.getElementById('boot-stage-bios');
-    if (!biosEl || !isElementVisible(biosEl)) return;
+    if (!biosEl) return;
+
+    if (forceRestart && biosAnimTimer) {
+      clearInterval(biosAnimTimer);
+      biosAnimTimer = null;
+      biosAnimRunning = false;
+    }
+
+    if (biosAnimRunning) return;
+    biosAnimRunning = true;
 
     const ramEl = document.getElementById('bios-ram-count');
     const logEl = document.getElementById('bios-log-lines');
     const syncBadge = document.getElementById('bios-sync-badge');
 
-    // 이미 로그가 다 채워졌고 타이머도 없으면 중복 실행 방지
-    if (biosAnimStarted && !biosAnimTimer) return;
-
-    biosAnimStarted = true;
-    if (biosAnimTimer) {
-      clearInterval(biosAnimTimer);
-      biosAnimTimer = null;
-    }
-
-    if (logEl && logEl.children.length === 0) {
-      logEl.innerHTML = '';
-    }
+    if (logEl) logEl.innerHTML = '';
+    if (ramEl) ramEl.textContent = '640';
 
     let ram = 640;
     const targetRam = 65536;
@@ -185,23 +214,21 @@
     }
 
     biosAnimTimer = setInterval(() => {
-      if (!isElementVisible(document.getElementById('boot-stage-bios'))) {
+      const currentBios = document.getElementById('boot-stage-bios');
+      if (!currentBios || !isElementVisible(currentBios)) {
         clearInterval(biosAnimTimer);
         biosAnimTimer = null;
+        biosAnimRunning = false;
         return;
       }
 
       if (ram < targetRam) {
         ram = Math.min(targetRam, ram + 4096);
-        if (ramEl) {
-          ramEl.textContent = String(ram);
-        }
+        if (ramEl) ramEl.textContent = String(ram);
         return;
       }
 
-      if (ramEl) {
-        ramEl.textContent = String(targetRam);
-      }
+      if (ramEl) ramEl.textContent = String(targetRam);
 
       if (logIndex < BIOS_LOG_ENTRIES.length) {
         if (logEl) {
@@ -224,21 +251,29 @@
 
       clearInterval(biosAnimTimer);
       biosAnimTimer = null;
+      biosAnimRunning = false;
     }, 85);
   }
 
   function syncUiState() {
     ensureSkipButton();
     if (isBiosStageActive()) {
-      startBiosAnimationIfNeeded();
+      startBiosAnimation(false);
     }
   }
 
-  window.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      triggerSkipToBios();
-    }
-  });
+  // 기존 리스너가 ESC를 막거나 멈추는 경우를 대비해 capture 단계에서 우선 처리
+  window.addEventListener(
+    'keydown',
+    e => {
+      if (e.key === 'Escape' || e.keyCode === 27) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        triggerSkipToBios();
+      }
+    },
+    true
+  );
 
   document.addEventListener('DOMContentLoaded', () => {
     if (typeof window.mountArchiveShell === 'function' && !document.getElementById('os-boot-overlay')) {
@@ -249,22 +284,19 @@
     const observer = new MutationObserver(() => {
       syncUiState();
     });
-    observer.observe(document.body, {
+    observer.observe(document.documentElement, {
       attributes: true,
       childList: true,
       subtree: true,
       attributeFilter: ['style', 'class']
     });
 
-    setInterval(syncUiState, 250);
+    setInterval(syncUiState, 200);
   });
 
   window.BootBiosFix = {
     skipToBios: triggerSkipToBios,
-    playBiosAnimation: () => {
-      biosAnimStarted = false;
-      startBiosAnimationIfNeeded();
-    },
+    playBiosAnimation: () => startBiosAnimation(true),
     sync: syncUiState
   };
 })();
