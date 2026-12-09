@@ -101,7 +101,7 @@ body.theme-paper .desk-icon:hover, body.theme-solid-paper .desk-icon:hover, body
 .floating-win { display: none; position: absolute; top: 0px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 76px); background: var(--win-gray); border: 3px solid var(--brutal-ink); box-shadow: 6px 6px 0px var(--brutal-ink); z-index: 120; flex-direction: column; overflow: hidden; }
 .floating-win.open { display: flex; }
 .floating-win.minimized { display: none !important; }
-.floating-win.win-maximized { top: 0px !important; left: 6px !important; width: calc(100vw - 12px) !important; max-width: calc(100vw - 12px) !important; max-height: calc(100dvh - 70px) !important; }
+.floating-win.win-maximized { top: 0px !important; left: 6px !important; width: calc(100vw - 12px) !important; max-width: calc(100vw - 12px) !important; height: calc(100dvh - 70px) !important; max-height: calc(100dvh - 70px) !important; }
 
 .win-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; background: var(--win-dark); color: #ffffff; border-bottom: 2.5px solid var(--brutal-ink); font-size: 0.82rem; font-weight: 900; cursor: grab; flex-shrink: 0; }
 .floating-win.focused .win-titlebar { background: var(--win-navy-grad); }
@@ -523,3 +523,140 @@ body.boot-locked { overflow: hidden !important; }
 
 #bios-boot-screen:has(input), #boot-overlay:has(input), .bios-boot-screen:has(input) { background: #008080 !important; width: 100vw !important; height: 100vh !important; }
 #bios-boot-screen:has(input) > div, #boot-overlay:has(input) > div, .bios-boot-screen:has(input) > div { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: transparent !important; }
+
+/* 13. 통합 포인트 배지·토스트 & STONKS95 실시간 수익률·리더보드 스타일 */
+.os-point-pill {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  font-weight: 900;
+  background: var(--brutal-sky);
+  color: var(--brutal-ink);
+  border: 1.5px solid var(--brutal-ink);
+  padding: 1px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  touch-action: manipulation;
+}
+.os-point-pill:hover {
+  background: var(--brutal-yellow);
+}
+
+.point-toast-stack {
+  position: fixed;
+  top: 38px;
+  right: 12px;
+  z-index: 190000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  max-width: min(320px, calc(100vw - 24px));
+}
+.point-toast-item {
+  background: var(--win-gray);
+  color: var(--brutal-ink);
+  border: 2.5px solid var(--brutal-ink);
+  box-shadow: var(--shadow-hard-sm);
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  animation: pointToastIn 0.18s ease-out;
+}
+.point-toast-delta {
+  font-family: var(--font-mono);
+  padding: 1px 6px;
+  border: 1.5px solid var(--brutal-ink);
+  background: var(--brutal-green);
+  color: #111111;
+  white-space: nowrap;
+}
+.point-toast-delta.minus {
+  background: var(--brutal-pink);
+  color: #ffffff;
+}
+@keyframes pointToastIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.stonks-live-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: #111111;
+  color: #ffffff;
+  border: 2px solid var(--brutal-ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+.stonks-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--brutal-green);
+  border: 1px solid #ffffff;
+  margin-right: 5px;
+}
+.stonks-profit-up {
+  color: #c81e1e;
+  font-weight: 900;
+}
+.stonks-profit-down {
+  color: #0044cc;
+  font-weight: 900;
+}
+.stonks-profit-flat {
+  color: #444444;
+  font-weight: 800;
+}
+.stonks-lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  background: #ffffff;
+  border: 2px solid var(--brutal-ink);
+}
+.stonks-lb-table th {
+  background: var(--win-navy);
+  color: #ffffff;
+  padding: 6px 8px;
+  border: 1.5px solid var(--brutal-ink);
+  text-align: left;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.stonks-lb-table td {
+  padding: 6px 8px;
+  border: 1.5px solid #cccccc;
+  font-weight: 800;
+  vertical-align: middle;
+}
+.stonks-lb-table tr.me-row {
+  background: #fff7cc;
+}
+.stonks-rank-badge {
+  display: inline-block;
+  min-width: 24px;
+  text-align: center;
+  padding: 1px 5px;
+  border: 1.5px solid var(--brutal-ink);
+  background: var(--win-gray);
+  font-family: var(--font-mono);
+  font-weight: 900;
+}
+.stonks-rank-badge.top1 { background: var(--brutal-yellow); }
+.stonks-rank-badge.top2 { background: var(--brutal-sky); }
+.stonks-rank-badge.top3 { background: var(--brutal-green); }
