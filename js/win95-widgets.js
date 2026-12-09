@@ -1,13 +1,15 @@
 // ============================================================
-// MY-ARCHIVE 95 OS — Floating Win95 Widgets Controller
-// Standalone YouTube Playback + Playback Sync + Busan Lib Teacher Interview Widget + Mobile/Touch Guard
+// MY-ARCHIVE 95 OS — Floating & Desktop-Pinned Win95 Widgets Controller
+// Analog/Digital Clock + Retro Tear-Off & Monthly Calendar + Sticky Memo + SysMon
+// Standalone YouTube Playback + Playback Sync + Busan Lib Teacher Interview Widget
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.win95Widgets = 'v2026.12.07-touch-36px-manipulation';
+  window.__MOD_VERSIONS.win95Widgets = 'v2026.12.09-desktop-clock-calendar-widgets';
 
-  const WIDGET_STATE_KEY = 'myarchive95_widgets_state_v1';
+  const WIDGET_STATE_KEY = 'myarchive95_widgets_state_v2';
+  const WIDGET_PREFS_KEY = 'myarchive95_widgets_prefs_v1';
   const WIDGET_RESPONSIVE_STYLE_ID = 'win95-widget-responsive-guard-style';
   const BUSAN_INTERVIEW_URL = 'https://nlasdnfkl2.github.io/Imyong_Myeonjeob_LibTeacher_plus/';
   const BUSAN_INTERVIEW_TITLE = '부산 사서교사 2차 면접 대비';
@@ -119,6 +121,53 @@
       videoId: 'jfKfPfyJRdk',
       sourceUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk'
     }
+  ];
+
+  // 옛날 벽걸이 일력용 양력 절기·기념일 및 1995년 감성 한줄 문구
+  const RETRO_SOLAR_EVENTS = {
+    '01-01': '신정 · 새해 첫날',
+    '01-05': '소한(小寒)',
+    '01-20': '대한(大寒)',
+    '02-04': '입춘(立春) · 봄의 시작',
+    '02-19': '우수(雨水)',
+    '03-01': '삼일절',
+    '03-06': '경칩(驚蟄)',
+    '03-21': '춘분(春分)',
+    '04-05': '식목일 · 청명(淸明)',
+    '04-20': '곡우(穀雨)',
+    '05-05': '어린이날 · 입하(立夏)',
+    '05-08': '어버이날',
+    '05-15': '스승의 날',
+    '05-21': '소만(小滿)',
+    '06-06': '현충일 · 망종(芒種)',
+    '06-21': '하지(夏至)',
+    '07-07': '소서(小暑)',
+    '07-17': '제헌절',
+    '07-23': '대서(大暑)',
+    '08-08': '입추(立秋)',
+    '08-15': '광복절',
+    '08-23': '처서(處暑)',
+    '09-08': '백로(白露)',
+    '09-23': '추분(秋分)',
+    '10-03': '개천절',
+    '10-08': '한로(寒露)',
+    '10-09': '한글날',
+    '10-23': '상강(霜降)',
+    '11-07': '입동(立冬)',
+    '11-22': '소설(小雪)',
+    '12-07': '대설(大雪)',
+    '12-22': '동지(冬至)',
+    '12-25': '성탄절'
+  };
+
+  const RETRO_DAILY_MOTTOES = [
+    '오늘 읽은 한 줄이 내일의 생각의 뼈대가 된다.',
+    '천리 길도 한 걸음부터, 서가의 책도 한 권부터.',
+    '좋은 기록은 시간이 흐를수록 더 선명한 빛을 낸다.',
+    '급할수록 돌아가고, 복잡한 날일수록 차분히 정리하자.',
+    '음악 한 곡과 책 한 페이지가 지친 하루를 환기한다.',
+    '작은 메모 하나가 훗날 가장 귀한 자료가 된다.',
+    '어제보다 한 뼘 더 깊어진 시선으로 세상을 읽자.'
   ];
 
   const MOOD_PROFILES = {
@@ -300,11 +349,46 @@
     }
   };
 
+  function loadWidgetPrefs() {
+    try {
+      const raw = localStorage.getItem(WIDGET_PREFS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveWidgetPrefs(patch) {
+    try {
+      const next = { ...loadWidgetPrefs(), ...patch };
+      localStorage.setItem(WIDGET_PREFS_KEY, JSON.stringify(next));
+    } catch {}
+  }
+
+  const savedPrefs = loadWidgetPrefs();
+
   const widgetStore = {
     widgets: new Map(),
     topZ: 320,
+    desktopTopZ: 55,
     clockTimer: null,
+    sysmonTimer: null,
     cdTimer: null,
+    clockState: {
+      mode: savedPrefs.clockMode === 'digital' ? 'digital' : 'analog' // 'analog' | 'digital'
+    },
+    calState: {
+      viewMode: savedPrefs.calViewMode === 'monthly' ? 'monthly' : 'daily', // 'daily' (옛날 일력) | 'monthly' (월간 달력)
+      year: new Date().getFullYear(),
+      month: new Date().getMonth(),
+      selectedDay: new Date().getDate()
+    },
+    memoState: {
+      text: typeof savedPrefs.memoText === 'string'
+        ? savedPrefs.memoText
+        : '[바탕화면 메모]\n- 오늘 감상한 도서/음악 아카이브 등록\n- 스톡스 95 시세 점검',
+      theme: savedPrefs.memoTheme || 'yellow' // 'yellow' | 'sky' | 'green'
+    },
     cdState: {
       tracks: [...DEFAULT_TRACKS],
       index: 0,
@@ -318,11 +402,6 @@
       customNote: '',
       lastPickedKey: '',
       currentRec: null
-    },
-    calState: {
-      year: new Date().getFullYear(),
-      month: new Date().getMonth(),
-      selectedDay: new Date().getDate()
     },
     grayNoise: {
       lastId: '',
@@ -417,6 +496,15 @@
     return { left: safeLeft, top: safeTop, width: w, height: h };
   }
 
+  function getRightDesktopAnchor(width = 236, topOffset = 52) {
+    const { vw, isMobile } = getViewportMetrics();
+    if (isMobile) return { left: 12, top: topOffset };
+    return {
+      left: Math.max(16, vw - width - 18),
+      top: topOffset
+    };
+  }
+
   function getSafeRandomWidgetPos(width = 320, height = 230) {
     const { vw, vh, isMobile, topbarH, taskbarH } = getViewportMetrics();
     const sidePad = isMobile ? 8 : 12;
@@ -441,10 +529,16 @@
     }
   }
 
-  function saveWidgetPosition(id, left, top, open) {
+  function saveWidgetPosition(id, left, top, open, desktopPinned) {
     try {
       const all = loadSavedWidgetPositions();
-      all[id] = { left, top, open: Boolean(open) };
+      const prev = all[id] || {};
+      all[id] = {
+        left: typeof left === 'number' ? left : prev.left,
+        top: typeof top === 'number' ? top : prev.top,
+        open: typeof open === 'boolean' ? open : Boolean(prev.open),
+        desktopPinned: typeof desktopPinned === 'boolean' ? desktopPinned : Boolean(prev.desktopPinned)
+      };
       localStorage.setItem(WIDGET_STATE_KEY, JSON.stringify(all));
     } catch {}
   }
@@ -492,6 +586,17 @@
           display: flex;
           flex-direction: column;
         }
+        /* 바탕화면 고정(Desktop Pinned) 모드: 실행 중인 프로그램 창(.os-window) 아래, 바탕화면 아이콘 위에 배치 */
+        .w95-widget.desktop-pinned {
+          z-index: 48;
+          box-shadow: 2px 2px 0px rgba(0, 0, 0, 0.55), inset 1px 1px 0px #dfdfdf, inset -1px -1px 0px #808080;
+        }
+        .w95-widget.desktop-pinned .w95-w-titlebar {
+          background: linear-gradient(90deg, #005a5a 0%, #008080 100%);
+        }
+        .w95-widget.desktop-pinned.active .w95-w-titlebar {
+          background: linear-gradient(90deg, #004d4d 0%, #007373 100%);
+        }
         .w95-widget.hidden {
           display: none !important;
         }
@@ -531,9 +636,9 @@
           flex-shrink: 0;
         }
         .w95-w-btn {
-          width: 24px;
+          min-width: 24px;
           min-height: 24px;
-          padding: 0;
+          padding: 0 4px;
           background: #c0c0c0;
           color: #111111;
           border-top: 1.5px solid #ffffff;
@@ -541,7 +646,7 @@
           border-right: 1.5px solid #111111;
           border-bottom: 1.5px solid #111111;
           font-family: 'Consolas', monospace;
-          font-size: 0.72rem;
+          font-size: 0.68rem;
           font-weight: 900;
           line-height: 1;
           cursor: pointer;
@@ -550,6 +655,10 @@
           align-items: center;
           justify-content: center;
         }
+        .w95-w-btn.pin-on {
+          background: #ffd83b;
+          color: #111111;
+        }
         .w95-w-btn:active {
           border-top: 1.5px solid #111111;
           border-left: 1.5px solid #111111;
@@ -557,13 +666,357 @@
           border-bottom: 1.5px solid #ffffff;
         }
         .w95-w-body {
-          padding: 10px;
+          padding: 9px;
           min-width: 0;
           overflow-y: auto;
           overflow-x: hidden;
           touch-action: manipulation;
           -webkit-overflow-scrolling: touch;
         }
+
+        /* ── Clock 95 (Analog & Digital) ── */
+        .w95-clock-topbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 4px;
+          margin-bottom: 6px;
+        }
+        .w95-clock-analog-wrap {
+          background: #dfdfdf;
+          border-top: 2px solid #808080;
+          border-left: 2px solid #808080;
+          border-right: 2px solid #ffffff;
+          border-bottom: 2px solid #ffffff;
+          padding: 8px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 6px;
+        }
+        .w95-clock-lcd {
+          background: #111111;
+          color: #ffd83b;
+          border-top: 2px solid #808080;
+          border-left: 2px solid #808080;
+          border-right: 2px solid #ffffff;
+          border-bottom: 2px solid #ffffff;
+          padding: 8px 10px;
+          font-family: 'Consolas', monospace;
+          text-align: center;
+        }
+        .w95-clock-main {
+          font-size: 1.24rem;
+          font-weight: 900;
+          letter-spacing: 0.04em;
+        }
+        .w95-clock-sub {
+          font-size: 0.72rem;
+          color: #48dbfb;
+          margin-top: 2px;
+        }
+
+        /* ── Old-Style Tear-off Daily & Monthly Calendar 95 ── */
+        .w95-cal-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 4px;
+          margin-bottom: 6px;
+          background: #000080;
+          color: #ffffff;
+          padding: 3px 5px;
+          font-family: 'Consolas', monospace;
+          font-size: 0.76rem;
+          font-weight: 900;
+        }
+        .w95-cal-nav-btn {
+          min-height: 26px;
+          background: #c0c0c0;
+          color: #111111;
+          border-top: 1.5px solid #ffffff;
+          border-left: 1.5px solid #ffffff;
+          border-right: 1.5px solid #111111;
+          border-bottom: 1.5px solid #111111;
+          font-family: 'Consolas', monospace;
+          font-size: 0.7rem;
+          font-weight: 900;
+          padding: 2px 6px;
+          cursor: pointer;
+          touch-action: manipulation;
+          flex-shrink: 0;
+        }
+        .w95-cal-nav-btn.active {
+          background: #ffd83b;
+        }
+        .w95-cal-nav-btn:active {
+          border-top: 1.5px solid #111111;
+          border-left: 1.5px solid #111111;
+          border-right: 1.5px solid #ffffff;
+          border-bottom: 1.5px solid #ffffff;
+        }
+        /* 옛날 벽걸이 일력 시트 */
+        .w95-daily-sheet {
+          background: #fffef7;
+          border: 2px solid #111111;
+          box-shadow: inset 0 0 0 2px #e8e2cc;
+          overflow: hidden;
+        }
+        .w95-daily-binding {
+          height: 12px;
+          background: repeating-linear-gradient(
+            90deg,
+            #8b0000 0px,
+            #8b0000 14px,
+            #ffd83b 14px,
+            #ffd83b 18px
+          );
+          border-bottom: 2px solid #111111;
+          display: flex;
+          align-items: center;
+          justify-content: space-around;
+        }
+        .w95-daily-hole {
+          width: 6px;
+          height: 6px;
+          background: #c0c0c0;
+          border: 1px solid #111111;
+          border-radius: 50%;
+        }
+        .w95-daily-top-meta {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 5px 8px 2px;
+          font-family: 'Consolas', monospace;
+          font-size: 0.74rem;
+          font-weight: 900;
+          color: #222222;
+        }
+        .w95-daily-num {
+          font-family: 'Consolas', 'Arial Black', sans-serif;
+          font-size: 3.1rem;
+          line-height: 1;
+          font-weight: 900;
+          text-align: center;
+          padding: 2px 0 4px;
+          letter-spacing: -0.03em;
+          color: #111111;
+        }
+        .w95-daily-num.sun { color: #c00000; }
+        .w95-daily-num.sat { color: #0000a8; }
+        .w95-daily-dow-bar {
+          text-align: center;
+          font-size: 0.82rem;
+          font-weight: 900;
+          padding: 2px 6px;
+          margin: 0 8px 6px;
+          border-top: 1.5px solid #111111;
+          border-bottom: 1.5px solid #111111;
+          background: #f5f0dc;
+        }
+        .w95-daily-dow-bar.sun { color: #c00000; }
+        .w95-daily-dow-bar.sat { color: #0000a8; }
+        .w95-daily-event-tag {
+          margin: 0 8px 6px;
+          padding: 3px 6px;
+          background: #ffe8e8;
+          border: 1px solid #c00000;
+          color: #900000;
+          font-size: 0.71rem;
+          font-weight: 900;
+          text-align: center;
+        }
+        .w95-daily-motto {
+          margin: 0 8px 8px;
+          padding: 5px 6px;
+          background: #f7f7f7;
+          border: 1px dashed #666666;
+          font-size: 0.71rem;
+          font-weight: 700;
+          color: #222222;
+          line-height: 1.35;
+          text-align: center;
+          word-break: keep-all;
+        }
+        .w95-cal-grid {
+          display: grid;
+          grid-template-columns: repeat(7, minmax(0, 1fr));
+          gap: 2px;
+          background: #ffffff;
+          border-top: 2px solid #808080;
+          border-left: 2px solid #808080;
+          border-right: 2px solid #ffffff;
+          border-bottom: 2px solid #ffffff;
+          padding: 4px;
+          font-family: 'Consolas', monospace;
+          font-size: 0.72rem;
+          text-align: center;
+        }
+        .w95-cal-dow {
+          font-weight: 900;
+          padding: 2px 0;
+          border-bottom: 1px solid #c0c0c0;
+          color: #222222;
+        }
+        .w95-cal-dow.sun { color: #c00000; }
+        .w95-cal-dow.sat { color: #0000a8; }
+        .w95-cal-day {
+          position: relative;
+          padding: 4px 0;
+          font-weight: 700;
+          cursor: pointer;
+          touch-action: manipulation;
+          border: 1px solid transparent;
+          min-width: 0;
+        }
+        .w95-cal-day:hover:not(.empty) {
+          background: #dfdfdf;
+          border: 1px dotted #111111;
+        }
+        .w95-cal-day.sun { color: #c00000; }
+        .w95-cal-day.sat { color: #0000a8; }
+        .w95-cal-day.has-log::after {
+          content: '';
+          position: absolute;
+          bottom: 1px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 4px;
+          height: 4px;
+          background: #008000;
+        }
+        .w95-cal-day.today {
+          background: #ffd83b;
+          color: #111111 !important;
+          font-weight: 900;
+          border: 1px solid #111111;
+        }
+        .w95-cal-day.selected:not(.today) {
+          background: #000080;
+          color: #ffffff !important;
+          font-weight: 900;
+        }
+        .w95-cal-footer {
+          margin-top: 6px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 4px;
+          font-family: 'Consolas', monospace;
+          font-size: 0.69rem;
+          font-weight: 800;
+          color: #222222;
+        }
+        .w95-cal-log-box {
+          margin-top: 6px;
+          padding: 4px 6px;
+          background: #eef7ff;
+          border: 1px solid #000080;
+          font-size: 0.7rem;
+          font-weight: 800;
+          color: #000080;
+          line-height: 1.35;
+        }
+
+        /* ── Sticky Note 95 ── */
+        .w95-memo-area {
+          width: 100%;
+          min-height: 112px;
+          box-sizing: border-box;
+          resize: vertical;
+          padding: 7px 8px;
+          font-family: 'Pretendard Variable', Pretendard, 'Consolas', sans-serif;
+          font-size: 0.78rem;
+          font-weight: 700;
+          line-height: 1.45;
+          color: #111111;
+          background: #fff68f;
+          border-top: 2px solid #808080;
+          border-left: 2px solid #808080;
+          border-right: 2px solid #ffffff;
+          border-bottom: 2px solid #ffffff;
+          user-select: text;
+          touch-action: manipulation;
+        }
+        .w95-memo-area.sky { background: #ccf2ff; }
+        .w95-memo-area.green { background: #d4f8d4; }
+
+        /* ── SysMon 95 ── */
+        .w95-sysmon-screen {
+          background: #111111;
+          color: #00ff66;
+          border-top: 2px solid #808080;
+          border-left: 2px solid #808080;
+          border-right: 2px solid #ffffff;
+          border-bottom: 2px solid #ffffff;
+          padding: 7px 8px;
+          font-family: 'Consolas', monospace;
+          font-size: 0.72rem;
+        }
+        .w95-sysmon-row {
+          display: flex;
+          justify-content: space-between;
+          margin-bottom: 4px;
+        }
+        .w95-sysmon-bars {
+          display: grid;
+          grid-template-columns: repeat(12, 1fr);
+          gap: 2px;
+          height: 26px;
+          align-items: end;
+          margin-top: 6px;
+          padding-top: 4px;
+          border-top: 1px solid #333333;
+        }
+        .w95-sysmon-bar {
+          background: #00ff66;
+          min-height: 3px;
+          transition: height 0.25s steps(4, end);
+        }
+
+        /* ── Desktop Floating Widget Tray Button ── */
+        #w95-desktop-widget-tray {
+          position: fixed;
+          right: 12px;
+          bottom: 46px;
+          z-index: 260;
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          background: #c0c0c0;
+          border-top: 2px solid #ffffff;
+          border-left: 2px solid #ffffff;
+          border-right: 2px solid #111111;
+          border-bottom: 2px solid #111111;
+          box-shadow: 2px 2px 0 #111111;
+          padding: 3px 6px;
+          font-family: 'Consolas', monospace;
+          font-size: 0.72rem;
+          font-weight: 900;
+        }
+        #w95-desktop-widget-tray button {
+          min-height: 26px;
+          padding: 2px 7px;
+          background: #c0c0c0;
+          color: #111111;
+          border-top: 1.5px solid #ffffff;
+          border-left: 1.5px solid #ffffff;
+          border-right: 1.5px solid #111111;
+          border-bottom: 1.5px solid #111111;
+          font-family: 'Consolas', monospace;
+          font-size: 0.71rem;
+          font-weight: 900;
+          cursor: pointer;
+        }
+        #w95-desktop-widget-tray button:active {
+          border-top: 1.5px solid #111111;
+          border-left: 1.5px solid #111111;
+          border-right: 1.5px solid #ffffff;
+          border-bottom: 1.5px solid #ffffff;
+        }
+
+        /* ── CD Player & Mood Music & Interview ── */
         .w95-cd-top {
           display: flex;
           align-items: center;
@@ -719,120 +1172,6 @@
           box-shadow: inset 1px 1px 0 #808080;
           background: #b5b5b5;
         }
-        .w95-clock-lcd {
-          background: #111111;
-          color: #ffd83b;
-          border-top: 2px solid #808080;
-          border-left: 2px solid #808080;
-          border-right: 2px solid #ffffff;
-          border-bottom: 2px solid #ffffff;
-          padding: 8px 10px;
-          font-family: 'Consolas', monospace;
-          text-align: center;
-        }
-        .w95-clock-main {
-          font-size: 1.25rem;
-          font-weight: 900;
-          letter-spacing: 0.04em;
-        }
-        .w95-clock-sub {
-          font-size: 0.72rem;
-          color: #48dbfb;
-          margin-top: 2px;
-        }
-        .w95-cal-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 4px;
-          margin-bottom: 6px;
-          background: #000080;
-          color: #ffffff;
-          padding: 3px 5px;
-          font-family: 'Consolas', monospace;
-          font-size: 0.78rem;
-          font-weight: 900;
-        }
-        .w95-cal-nav-btn {
-          min-height: 28px;
-          background: #c0c0c0;
-          color: #111111;
-          border-top: 1.5px solid #ffffff;
-          border-left: 1.5px solid #ffffff;
-          border-right: 1.5px solid #111111;
-          border-bottom: 1.5px solid #111111;
-          font-family: 'Consolas', monospace;
-          font-size: 0.72rem;
-          font-weight: 900;
-          padding: 2px 7px;
-          cursor: pointer;
-          touch-action: manipulation;
-          flex-shrink: 0;
-        }
-        .w95-cal-nav-btn:active {
-          border-top: 1.5px solid #111111;
-          border-left: 1.5px solid #111111;
-          border-right: 1.5px solid #ffffff;
-          border-bottom: 1.5px solid #ffffff;
-        }
-        .w95-cal-grid {
-          display: grid;
-          grid-template-columns: repeat(7, minmax(0, 1fr));
-          gap: 2px;
-          background: #ffffff;
-          border-top: 2px solid #808080;
-          border-left: 2px solid #808080;
-          border-right: 2px solid #ffffff;
-          border-bottom: 2px solid #ffffff;
-          padding: 4px;
-          font-family: 'Consolas', monospace;
-          font-size: 0.72rem;
-          text-align: center;
-        }
-        .w95-cal-dow {
-          font-weight: 900;
-          padding: 2px 0;
-          border-bottom: 1px solid #c0c0c0;
-          color: #222222;
-        }
-        .w95-cal-dow.sun { color: #c00000; }
-        .w95-cal-dow.sat { color: #0000a8; }
-        .w95-cal-day {
-          padding: 4px 0;
-          font-weight: 700;
-          cursor: pointer;
-          touch-action: manipulation;
-          border: 1px solid transparent;
-          min-width: 0;
-        }
-        .w95-cal-day:hover:not(.empty) {
-          background: #dfdfdf;
-          border: 1px dotted #111111;
-        }
-        .w95-cal-day.sun { color: #c00000; }
-        .w95-cal-day.sat { color: #0000a8; }
-        .w95-cal-day.today {
-          background: #ffd83b;
-          color: #111111 !important;
-          font-weight: 900;
-          border: 1px solid #111111;
-        }
-        .w95-cal-day.selected:not(.today) {
-          background: #000080;
-          color: #ffffff !important;
-          font-weight: 900;
-        }
-        .w95-cal-footer {
-          margin-top: 6px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 4px;
-          font-family: 'Consolas', monospace;
-          font-size: 0.69rem;
-          font-weight: 800;
-          color: #222222;
-        }
         .w95-mood-chips {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -957,8 +1296,8 @@
             padding: 8px !important;
           }
           .w95-w-btn {
-            width: 30px !important;
-            min-height: 30px !important;
+            min-width: 28px !important;
+            min-height: 28px !important;
           }
           .w95-cd-art {
             width: 54px !important;
@@ -972,6 +1311,10 @@
           .w95-cal-nav-btn {
             min-height: 36px !important;
             touch-action: manipulation !important;
+          }
+          #w95-desktop-widget-tray {
+            right: 8px !important;
+            bottom: 44px !important;
           }
         }
         @media (max-width: 480px) {
@@ -991,12 +1334,46 @@
     }
   }
 
+  function applyDesktopPinState(el, id, pinned, persist = true) {
+    if (!el) return;
+    const isPinned = Boolean(pinned);
+    el.classList.toggle('desktop-pinned', isPinned);
+    const pinBtn = el.querySelector('[data-w-act="pin"]');
+    if (pinBtn) {
+      pinBtn.textContent = isPinned ? 'DESK' : 'TOP';
+      pinBtn.classList.toggle('pin-on', isPinned);
+      pinBtn.title = isPinned
+        ? '바탕화면 고정됨 (클릭 시 항상 위 플로팅으로 전환)'
+        : '항상 위 플로팅 중 (클릭 시 바탕화면 배경으로 고정)';
+    }
+    if (isPinned) {
+      widgetStore.desktopTopZ = Math.min(85, widgetStore.desktopTopZ + 1);
+      el.style.zIndex = String(widgetStore.desktopTopZ);
+    } else {
+      widgetStore.topZ += 1;
+      el.style.zIndex = String(widgetStore.topZ);
+    }
+    if (persist) {
+      saveWidgetPosition(id, el.offsetLeft, el.offsetTop, !el.classList.contains('hidden'), isPinned);
+    }
+  }
+
   function focusWidget(id) {
-    widgetStore.topZ += 1;
-    widgetStore.widgets.forEach((el, key) => {
-      el.classList.toggle('active', key === id);
-      if (key === id) el.style.zIndex = String(widgetStore.topZ);
-    });
+    const target = widgetStore.widgets.get(id);
+    const isPinned = target?.classList.contains('desktop-pinned');
+    if (isPinned) {
+      widgetStore.desktopTopZ = widgetStore.desktopTopZ >= 85 ? 48 : widgetStore.desktopTopZ + 1;
+      widgetStore.widgets.forEach((el, key) => {
+        el.classList.toggle('active', key === id);
+        if (key === id) el.style.zIndex = String(widgetStore.desktopTopZ);
+      });
+    } else {
+      widgetStore.topZ += 1;
+      widgetStore.widgets.forEach((el, key) => {
+        el.classList.toggle('active', key === id);
+        if (key === id) el.style.zIndex = String(widgetStore.topZ);
+      });
+    }
   }
 
   function makeDraggable(el, id, { persistPosition = true } = {}) {
@@ -1006,7 +1383,7 @@
 
     bar.addEventListener('pointerdown', e => {
       if (e.button !== undefined && e.button !== 0) return;
-      if (e.target.closest('.w95-w-btn, button, a, input')) return;
+      if (e.target.closest('.w95-w-btn, button, a, input, textarea')) return;
       e.preventDefault();
       e.stopPropagation();
       focusWidget(id);
@@ -1053,7 +1430,13 @@
           el.offsetHeight || 160
         );
         if (persistPosition) {
-          saveWidgetPosition(id, savedPos.left, savedPos.top, !el.classList.contains('hidden'));
+          saveWidgetPosition(
+            id,
+            savedPos.left,
+            savedPos.top,
+            !el.classList.contains('hidden'),
+            el.classList.contains('desktop-pinned')
+          );
         }
       };
 
@@ -1070,6 +1453,7 @@
     width,
     defaultLeft,
     defaultTop,
+    defaultDesktopPinned = false,
     bodyHtml,
     persistPosition = true,
     destroyOnClose = false
@@ -1077,6 +1461,9 @@
     ensureWidgetStyles();
     syncWidgetViewportVars();
     const w = Number(width) || 260;
+    const saved = persistPosition ? (loadSavedWidgetPositions()[id] || {}) : {};
+    const resolvedPinned =
+      typeof saved.desktopPinned === 'boolean' ? saved.desktopPinned : Boolean(defaultDesktopPinned);
 
     if (!destroyOnClose && widgetStore.widgets.has(id)) {
       const existing = widgetStore.widgets.get(id);
@@ -1091,11 +1478,11 @@
       existing.style.width = `${safePos.width}px`;
       existing.style.left = `${safePos.left}px`;
       existing.style.top = `${safePos.top}px`;
+      applyDesktopPinState(existing, id, resolvedPinned, persistPosition);
       focusWidget(id);
       return existing;
     }
 
-    const saved = persistPosition ? (loadSavedWidgetPositions()[id] || {}) : {};
     const rawLeft = typeof saved.left === 'number' ? saved.left : (defaultLeft ?? 120);
     const rawTop = typeof saved.top === 'number' ? saved.top : (defaultTop ?? 80);
     const { left, top, width: fitW } = clampWidgetPos(rawLeft, rawTop, w, 180);
@@ -1114,6 +1501,7 @@
           <span>${safeEsc(title)}</span>
         </div>
         <div class="w95-w-btns">
+          <button type="button" class="w95-w-btn" data-w-act="pin" title="바탕화면 고정 / 플로팅 전환">${resolvedPinned ? 'DESK' : 'TOP'}</button>
           <button type="button" class="w95-w-btn" data-w-act="min" title="최소화">_</button>
           <button type="button" class="w95-w-btn" data-w-act="close" title="닫기">X</button>
         </div>
@@ -1122,11 +1510,16 @@
     `;
 
     el.addEventListener('pointerdown', () => focusWidget(id));
+    el.querySelector('[data-w-act="pin"]')?.addEventListener('click', () => {
+      beep('click');
+      const nextPin = !el.classList.contains('desktop-pinned');
+      applyDesktopPinState(el, id, nextPin, persistPosition);
+    });
     el.querySelector('[data-w-act="min"]')?.addEventListener('click', () => {
       beep('click');
       el.classList.add('hidden');
       if (persistPosition) {
-        saveWidgetPosition(id, el.offsetLeft, el.offsetTop, false);
+        saveWidgetPosition(id, el.offsetLeft, el.offsetTop, false, el.classList.contains('desktop-pinned'));
       }
     });
     el.querySelector('[data-w-act="close"]')?.addEventListener('click', () => {
@@ -1143,7 +1536,7 @@
       } else {
         el.classList.add('hidden');
         if (persistPosition) {
-          saveWidgetPosition(id, el.offsetLeft, el.offsetTop, false);
+          saveWidgetPosition(id, el.offsetLeft, el.offsetTop, false, el.classList.contains('desktop-pinned'));
         }
       }
     });
@@ -1151,6 +1544,7 @@
     (document.getElementById('dynamic-windows-container') || document.body).appendChild(el);
     widgetStore.widgets.set(id, el);
     makeDraggable(el, id, { persistPosition });
+    applyDesktopPinState(el, id, resolvedPinned, persistPosition);
     focusWidget(id);
     return el;
   }
@@ -1694,6 +2088,7 @@
       width: 288,
       defaultLeft: 120,
       defaultTop: 72,
+      defaultDesktopPinned: false,
       bodyHtml: `
         <div class="w95-cd-top">
           <img id="w95-cd-art" class="w95-cd-art" src="${FALLBACK_ALBUM_ART}" alt="Album Cover" />
@@ -2087,6 +2482,7 @@
       width: 288,
       defaultLeft: 120,
       defaultTop: 310,
+      defaultDesktopPinned: false,
       bodyHtml: `
         <div class="w95-mood-chips">
           <button type="button" class="w95-mini-btn" data-mood-pick="happy">기쁨 · 설렘</button>
@@ -2168,134 +2564,311 @@
   }
 
   // ------------------------------------------------------------
-  // 4. 시계(Clock) 위젯
+  // 4. 바탕화면 시계(Clock 95 — 아날로그 문자판 & 디지털 LCD) 위젯
   // ------------------------------------------------------------
+  function buildAnalogClockSvg(now) {
+    const sec = now.getSeconds();
+    const min = now.getMinutes() + sec / 60;
+    const hr = (now.getHours() % 12) + min / 60;
+
+    const secAngle = sec * 6;
+    const minAngle = min * 6;
+    const hrAngle = hr * 30;
+
+    let ticks = '';
+    for (let i = 0; i < 12; i++) {
+      const ang = i * 30;
+      const isMajor = i % 3 === 0;
+      ticks += `<rect x="${isMajor ? 58.5 : 59.2}" y="8" width="${isMajor ? 3 : 1.6}" height="${
+        isMajor ? 8 : 5
+      }" fill="${isMajor ? '#000080' : '#444444'}" transform="rotate(${ang} 60 60)" />`;
+    }
+
+    return `
+      <svg width="118" height="118" viewBox="0 0 120 120" shape-rendering="geometricPrecision" aria-label="아날로그 시계">
+        <circle cx="60" cy="60" r="56" fill="#ffffff" stroke="#111111" stroke-width="2.5"/>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#808080" stroke-width="1"/>
+        ${ticks}
+        <text x="60" y="26" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="900" fill="#111111">12</text>
+        <text x="98" y="64" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="900" fill="#111111">3</text>
+        <text x="60" y="102" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="900" fill="#111111">6</text>
+        <text x="22" y="64" text-anchor="middle" font-family="Consolas, monospace" font-size="10" font-weight="900" fill="#111111">9</text>
+        <!-- 시침 -->
+        <line x1="60" y1="64" x2="60" y2="33" stroke="#111111" stroke-width="4" stroke-linecap="square" transform="rotate(${hrAngle} 60 60)"/>
+        <!-- 분침 -->
+        <line x1="60" y1="66" x2="60" y2="21" stroke="#000080" stroke-width="2.6" stroke-linecap="square" transform="rotate(${minAngle} 60 60)"/>
+        <!-- 초침 -->
+        <line x1="60" y1="70" x2="60" y2="16" stroke="#d63031" stroke-width="1.4" transform="rotate(${secAngle} 60 60)"/>
+        <circle cx="60" cy="60" r="3.5" fill="#ffd83b" stroke="#111111" stroke-width="1.5"/>
+      </svg>
+    `;
+  }
+
+  function renderClockWidgetUI() {
+    const win = widgetStore.widgets.get('widget-clock');
+    if (!win || win.classList.contains('hidden')) return;
+
+    const now = new Date();
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    const h24 = now.getHours();
+    const ampm = h24 >= 12 ? 'PM' : 'AM';
+    const timeStr = now.toTimeString().slice(0, 8);
+    const dateStr = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(
+      now.getDate()
+    ).padStart(2, '0')} (${days[now.getDay()]})`;
+
+    const mode = widgetStore.clockState.mode;
+    win.querySelector('#w95-clock-mode-analog')?.classList.toggle('active', mode === 'analog');
+    win.querySelector('#w95-clock-mode-digital')?.classList.toggle('active', mode === 'digital');
+
+    const slot = win.querySelector('#w95-clock-display-slot');
+    if (!slot) return;
+
+    if (mode === 'analog') {
+      slot.innerHTML = `
+        <div class="w95-clock-analog-wrap">
+          ${buildAnalogClockSvg(now)}
+          <div style="font-family:'Consolas',monospace;font-size:0.74rem;font-weight:900;color:#111111;background:#ffffff;border:1px solid #808080;padding:2px 8px;">
+            ${ampm} ${timeStr} · ${dateStr}
+          </div>
+        </div>
+      `;
+    } else {
+      slot.innerHTML = `
+        <div class="w95-clock-lcd">
+          <div style="font-size:0.68rem;color:#00ff66;margin-bottom:2px;">${ampm} · KOREA STANDARD TIME</div>
+          <div class="w95-clock-main">${timeStr}</div>
+          <div class="w95-clock-sub">${dateStr}</div>
+        </div>
+      `;
+    }
+  }
+
   function openClockWidget() {
+    const anchor = getRightDesktopAnchor(232, 48);
+    const clockIcon = `
+      <svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <circle cx="8" cy="8" r="6" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+        <path fill="#000080" d="M7 4h2v5H7V4zm2 4h3v1H9V8z"/>
+      </svg>`;
+
     const el = createWidgetShell({
       id: 'widget-clock',
-      title: 'Clock 95',
-      iconSvg: '',
-      width: 220,
-      defaultLeft: 420,
-      defaultTop: 72,
+      title: 'Clock 95 (시계)',
+      iconSvg: clockIcon,
+      width: 232,
+      defaultLeft: anchor.left,
+      defaultTop: anchor.top,
+      defaultDesktopPinned: true,
       bodyHtml: `
-        <div class="w95-clock-lcd">
-          <div id="w95-clock-time" class="w95-clock-main">--:--:--</div>
-          <div id="w95-clock-date" class="w95-clock-sub">----.--.--</div>
+        <div class="w95-clock-topbar">
+          <span style="font-family:'Consolas',monospace;font-size:0.7rem;font-weight:900;color:#222;">CLOCK.EXE</span>
+          <div style="display:flex;gap:3px;">
+            <button type="button" class="w95-cal-nav-btn" id="w95-clock-mode-analog">아날로그</button>
+            <button type="button" class="w95-cal-nav-btn" id="w95-clock-mode-digital">디지털</button>
+          </div>
         </div>
+        <div id="w95-clock-display-slot"></div>
       `
     });
 
-    const updateClock = () => {
-      const now = new Date();
-      const timeEl = el.querySelector('#w95-clock-time');
-      const dateEl = el.querySelector('#w95-clock-date');
-      if (timeEl) {
-        timeEl.textContent = now.toTimeString().slice(0, 8);
-      }
-      if (dateEl) {
-        const days = ['일', '월', '화', '수', '목', '금', '토'];
-        dateEl.textContent = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-          now.getDate()
-        ).padStart(2, '0')} (${days[now.getDay()]})`;
-      }
-    };
+    if (!el.dataset.clockBound) {
+      el.dataset.clockBound = 'true';
+      el.querySelector('#w95-clock-mode-analog')?.addEventListener('click', () => {
+        beep('click');
+        widgetStore.clockState.mode = 'analog';
+        saveWidgetPrefs({ clockMode: 'analog' });
+        renderClockWidgetUI();
+      });
+      el.querySelector('#w95-clock-mode-digital')?.addEventListener('click', () => {
+        beep('click');
+        widgetStore.clockState.mode = 'digital';
+        saveWidgetPrefs({ clockMode: 'digital' });
+        renderClockWidgetUI();
+      });
+    }
 
-    updateClock();
+    renderClockWidgetUI();
     if (!widgetStore.clockTimer) {
-      widgetStore.clockTimer = setInterval(updateClock, 1000);
+      widgetStore.clockTimer = setInterval(renderClockWidgetUI, 1000);
     }
   }
 
   // ------------------------------------------------------------
-  // 5. 옛날 캘린더(Calendar 95) 위젯
+  // 5. 옛날 스타일 캘린더(Calendar 95 — 1995 벽걸이 일력 & 만년월력) 위젯
   // ------------------------------------------------------------
+  function getArchiveLogsForDate(year, monthZeroBased, day) {
+    const ymDay = `${year}-${String(monthZeroBased + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (!Array.isArray(window.archiveItems)) return [];
+    return window.archiveItems.filter(it => it && String(it.watchDate || '').startsWith(ymDay));
+  }
+
+  function stepSelectedCalendarDay(deltaDays) {
+    const { year, month, selectedDay } = widgetStore.calState;
+    const d = new Date(year, month, (selectedDay || 1) + deltaDays);
+    widgetStore.calState.year = d.getFullYear();
+    widgetStore.calState.month = d.getMonth();
+    widgetStore.calState.selectedDay = d.getDate();
+    renderCalendarUI();
+  }
+
   function renderCalendarUI() {
     const win = widgetStore.widgets.get('widget-calendar');
     if (!win) return;
 
-    const { year, month, selectedDay } = widgetStore.calState;
+    const { year, month, selectedDay, viewMode } = widgetStore.calState;
     const now = new Date();
     const isSameYearMonth = now.getFullYear() === year && now.getMonth() === month;
     const todayDate = now.getDate();
+    const safeDay = Math.min(
+      selectedDay || 1,
+      new Date(year, month + 1, 0).getDate()
+    );
+    widgetStore.calState.selectedDay = safeDay;
+
+    win.querySelector('#w95-cal-view-daily')?.classList.toggle('active', viewMode === 'daily');
+    win.querySelector('#w95-cal-view-monthly')?.classList.toggle('active', viewMode === 'monthly');
 
     const titleEl = win.querySelector('#w95-cal-ym');
-    const gridEl = win.querySelector('#w95-cal-grid');
+    const stageEl = win.querySelector('#w95-cal-stage');
     const infoEl = win.querySelector('#w95-cal-selected');
+    const logBoxEl = win.querySelector('#w95-cal-log-box');
+
+    const selDateObj = new Date(year, month, safeDay);
+    const dowIdx = selDateObj.getDay();
+    const dayNames = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+    const hanjaDays = ['日', '月', '火', '水', '木', '金', '土'];
+    const mmdd = `${String(month + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+    const solarEvent = RETRO_SOLAR_EVENTS[mmdd] || '';
+    const logsOnDay = getArchiveLogsForDate(year, month, safeDay);
 
     if (titleEl) {
-      titleEl.textContent = `${year}.${String(month + 1).padStart(2, '0')}`;
+      titleEl.textContent = viewMode === 'daily'
+        ? `${year}년 ${month + 1}월 일력`
+        : `${year}.${String(month + 1).padStart(2, '0')}`;
     }
 
-    if (gridEl) {
-      const firstDow = new Date(year, month, 1).getDay();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const dows = ['일', '월', '화', '수', '목', '금', '토'];
+    if (stageEl) {
+      if (viewMode === 'daily') {
+        const dowClass = dowIdx === 0 || solarEvent ? 'sun' : dowIdx === 6 ? 'sat' : '';
+        const mottoIdx = (year + month * 31 + safeDay) % RETRO_DAILY_MOTTOES.length;
+        const motto = RETRO_DAILY_MOTTOES[mottoIdx];
+        stageEl.innerHTML = `
+          <div class="w95-daily-sheet">
+            <div class="w95-daily-binding">
+              <span class="w95-daily-hole"></span>
+              <span class="w95-daily-hole"></span>
+              <span class="w95-daily-hole"></span>
+            </div>
+            <div class="w95-daily-top-meta">
+              <span>${year}年 ${String(month + 1).padStart(2, '0')}月</span>
+              <span>${isSameYearMonth && safeDay === todayDate ? '[오늘]' : `${month + 1}/${safeDay}`}</span>
+            </div>
+            <div class="w95-daily-num ${dowClass}">${safeDay}</div>
+            <div class="w95-daily-dow-bar ${dowClass}">
+              ${dayNames[dowIdx]} (${hanjaDays[dowIdx]})
+            </div>
+            ${
+              solarEvent
+                ? `<div class="w95-daily-event-tag">★ ${safeEsc(solarEvent)}</div>`
+                : ''
+            }
+            <div class="w95-daily-motto">“${safeEsc(motto)}”</div>
+          </div>
+        `;
+      } else {
+        const firstDow = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const dows = ['일', '월', '화', '수', '목', '금', '토'];
 
-      let html = dows
-        .map((d, idx) => {
-          const cls = idx === 0 ? 'sun' : idx === 6 ? 'sat' : '';
-          return `<div class="w95-cal-dow ${cls}">${d}</div>`;
-        })
-        .join('');
+        let html = '<div class="w95-cal-grid">';
+        html += dows
+          .map((d, idx) => {
+            const cls = idx === 0 ? 'sun' : idx === 6 ? 'sat' : '';
+            return `<div class="w95-cal-dow ${cls}">${d}</div>`;
+          })
+          .join('');
 
-      for (let i = 0; i < firstDow; i++) {
-        html += `<div class="w95-cal-day empty"></div>`;
-      }
+        for (let i = 0; i < firstDow; i++) {
+          html += `<div class="w95-cal-day empty"></div>`;
+        }
 
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dow = (firstDow + day - 1) % 7;
-        const classes = ['w95-cal-day'];
-        if (dow === 0) classes.push('sun');
-        if (dow === 6) classes.push('sat');
-        if (isSameYearMonth && day === todayDate) classes.push('today');
-        if (day === selectedDay) classes.push('selected');
-        html += `<div class="${classes.join(' ')}" data-cal-day="${day}">${day}</div>`;
-      }
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dow = (firstDow + day - 1) % 7;
+          const classes = ['w95-cal-day'];
+          if (dow === 0) classes.push('sun');
+          if (dow === 6) classes.push('sat');
+          if (isSameYearMonth && day === todayDate) classes.push('today');
+          if (day === safeDay) classes.push('selected');
+          if (getArchiveLogsForDate(year, month, day).length > 0) classes.push('has-log');
+          html += `<div class="${classes.join(' ')}" data-cal-day="${day}">${day}</div>`;
+        }
+        html += '</div>';
 
-      gridEl.innerHTML = html;
-      gridEl.querySelectorAll('[data-cal-day]').forEach(cell => {
-        cell.addEventListener('click', () => {
-          beep('click');
-          widgetStore.calState.selectedDay = Number(cell.dataset.calDay) || 1;
-          renderCalendarUI();
+        stageEl.innerHTML = html;
+        stageEl.querySelectorAll('[data-cal-day]').forEach(cell => {
+          cell.addEventListener('click', () => {
+            beep('click');
+            widgetStore.calState.selectedDay = Number(cell.dataset.calDay) || 1;
+            renderCalendarUI();
+          });
         });
-      });
+      }
     }
 
     if (infoEl) {
-      const selDateObj = new Date(year, month, selectedDay || 1);
-      const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
-      infoEl.textContent = `${year}-${String(month + 1).padStart(2, '0')}-${String(
-        selectedDay || 1
-      ).padStart(2, '0')} (${dayNames[selDateObj.getDay()]})`;
+      infoEl.textContent = `${year}-${String(month + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+    }
+
+    if (logBoxEl) {
+      if (logsOnDay.length > 0) {
+        const titles = logsOnDay
+          .slice(0, 2)
+          .map(it => `「${safeEsc(it.title)}」`)
+          .join(', ');
+        const extra = logsOnDay.length > 2 ? ` 외 ${logsOnDay.length - 2}건` : '';
+        logBoxEl.style.display = 'block';
+        logBoxEl.innerHTML = `이 날의 아카이브 (${logsOnDay.length}건): ${titles}${extra}`;
+      } else {
+        logBoxEl.style.display = 'none';
+      }
     }
   }
 
   function openCalendarWidget() {
+    const anchor = getRightDesktopAnchor(232, 268);
     const calIcon = `
       <svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
         <rect x="2" y="3" width="12" height="11" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
-        <rect x="2" y="3" width="12" height="3" fill="#000080"/>
+        <rect x="2" y="3" width="12" height="3" fill="#8b0000"/>
       </svg>`;
 
     const el = createWidgetShell({
       id: 'widget-calendar',
-      title: 'Calendar 95',
+      title: 'Calendar 95 (옛날 캘린더)',
       iconSvg: calIcon,
-      width: 226,
-      defaultLeft: 420,
-      defaultTop: 176,
+      width: 232,
+      defaultLeft: anchor.left,
+      defaultTop: anchor.top,
+      defaultDesktopPinned: true,
       bodyHtml: `
-        <div class="w95-cal-header">
-          <button type="button" class="w95-cal-nav-btn" id="w95-cal-prev" title="이전 달">◀</button>
-          <span id="w95-cal-ym">----.--</span>
-          <button type="button" class="w95-cal-nav-btn" id="w95-cal-next" title="다음 달">▶</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:6px;">
+          <span style="font-family:'Consolas',monospace;font-size:0.7rem;font-weight:900;color:#222;">CAL95.EXE</span>
+          <div style="display:flex;gap:3px;">
+            <button type="button" class="w95-cal-nav-btn" id="w95-cal-view-daily">일력</button>
+            <button type="button" class="w95-cal-nav-btn" id="w95-cal-view-monthly">월력</button>
+          </div>
         </div>
-        <div id="w95-cal-grid" class="w95-cal-grid"></div>
+        <div class="w95-cal-header">
+          <button type="button" class="w95-cal-nav-btn" id="w95-cal-prev" title="이전">◀</button>
+          <span id="w95-cal-ym">----.--</span>
+          <button type="button" class="w95-cal-nav-btn" id="w95-cal-next" title="다음">▶</button>
+        </div>
+        <div id="w95-cal-stage"></div>
+        <div id="w95-cal-log-box" class="w95-cal-log-box" style="display:none;"></div>
         <div class="w95-cal-footer">
           <span id="w95-cal-selected">----.--.--</span>
-          <button type="button" class="w95-cal-nav-btn" id="w95-cal-today">오늘</button>
+          <button type="button" class="w95-cal-nav-btn" id="w95-cal-today">오늘로</button>
         </div>
       `
     });
@@ -2303,8 +2876,26 @@
     if (!el.dataset.calBound) {
       el.dataset.calBound = 'true';
 
+      el.querySelector('#w95-cal-view-daily')?.addEventListener('click', () => {
+        beep('click');
+        widgetStore.calState.viewMode = 'daily';
+        saveWidgetPrefs({ calViewMode: 'daily' });
+        renderCalendarUI();
+      });
+
+      el.querySelector('#w95-cal-view-monthly')?.addEventListener('click', () => {
+        beep('click');
+        widgetStore.calState.viewMode = 'monthly';
+        saveWidgetPrefs({ calViewMode: 'monthly' });
+        renderCalendarUI();
+      });
+
       el.querySelector('#w95-cal-prev')?.addEventListener('click', () => {
         beep('click');
+        if (widgetStore.calState.viewMode === 'daily') {
+          stepSelectedCalendarDay(-1);
+          return;
+        }
         if (widgetStore.calState.month === 0) {
           widgetStore.calState.year -= 1;
           widgetStore.calState.month = 11;
@@ -2318,6 +2909,10 @@
 
       el.querySelector('#w95-cal-next')?.addEventListener('click', () => {
         beep('click');
+        if (widgetStore.calState.viewMode === 'daily') {
+          stepSelectedCalendarDay(1);
+          return;
+        }
         if (widgetStore.calState.month === 11) {
           widgetStore.calState.year += 1;
           widgetStore.calState.month = 0;
@@ -2343,7 +2938,122 @@
   }
 
   // ------------------------------------------------------------
-  // 6. 사서교사 임용(부산) 2차 면접 대비 위젯 + 내장 브라우저 연결
+  // 6. 바탕화면 포스트잇 메모(Memo 95) 위젯
+  // ------------------------------------------------------------
+  function openStickyNoteWidget() {
+    const anchor = getRightDesktopAnchor(232, 540);
+    const memoIcon = `
+      <svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="2" width="12" height="12" fill="#fff68f" stroke="#111111" stroke-width="1.5"/>
+        <path fill="#111111" d="M4 5h8v1H4V5zm0 3h8v1H4V8zm0 3h5v1H4v-1z"/>
+      </svg>`;
+
+    const el = createWidgetShell({
+      id: 'widget-sticky-note',
+      title: 'Memo 95 (바탕화면 메모)',
+      iconSvg: memoIcon,
+      width: 232,
+      defaultLeft: anchor.left,
+      defaultTop: anchor.top,
+      defaultDesktopPinned: true,
+      bodyHtml: `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:6px;">
+          <span style="font-family:'Consolas',monospace;font-size:0.68rem;font-weight:900;color:#333;" id="w95-memo-status">자동 저장됨</span>
+          <div style="display:flex;gap:3px;">
+            <button type="button" class="w95-cal-nav-btn" data-memo-color="yellow" style="background:#fff68f;">노랑</button>
+            <button type="button" class="w95-cal-nav-btn" data-memo-color="sky" style="background:#ccf2ff;">하늘</button>
+            <button type="button" class="w95-cal-nav-btn" data-memo-color="green" style="background:#d4f8d4;">연두</button>
+          </div>
+        </div>
+        <textarea id="w95-memo-textarea" class="w95-memo-area ${safeEsc(widgetStore.memoState.theme)}" placeholder="바탕화면에 남겨둘 메모를 입력하십시오...">${safeEsc(widgetStore.memoState.text)}</textarea>
+      `
+    });
+
+    if (!el.dataset.memoBound) {
+      el.dataset.memoBound = 'true';
+      const ta = el.querySelector('#w95-memo-textarea');
+      const st = el.querySelector('#w95-memo-status');
+
+      ta?.addEventListener('input', () => {
+        widgetStore.memoState.text = ta.value;
+        saveWidgetPrefs({ memoText: ta.value });
+        if (st) st.textContent = '저장 완료';
+      });
+
+      el.querySelectorAll('[data-memo-color]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          beep('click');
+          const color = btn.dataset.memoColor || 'yellow';
+          widgetStore.memoState.theme = color;
+          saveWidgetPrefs({ memoTheme: color });
+          if (ta) {
+            ta.classList.remove('yellow', 'sky', 'green');
+            ta.classList.add(color);
+          }
+        });
+      });
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 7. 시스템 모니터(SysMon 95) 바탕화면 위젯
+  // ------------------------------------------------------------
+  function renderSystemMonitorUI() {
+    const win = widgetStore.widgets.get('widget-sysmon');
+    if (!win || win.classList.contains('hidden')) return;
+
+    const screen = win.querySelector('#w95-sysmon-screen');
+    if (!screen) return;
+
+    const itemCount = Array.isArray(window.archiveItems) ? window.archiveItems.length : 0;
+    const openWinCount = document.querySelectorAll('.os-window.open').length;
+    const me = typeof window.getCurrentUser === 'function' ? window.getCurrentUser() : null;
+    const uname = me?.username || '공용';
+    const pts =
+      me && me.role !== 'public' && uname !== '공용' && typeof window.getUserPoints === 'function'
+        ? `${Math.round(Number(window.getUserPoints(uname)) || 0).toLocaleString('ko-KR')} pt`
+        : '비로그인';
+
+    const bars = Array.from({ length: 12 }, (_, idx) => {
+      const base = 22 + ((idx * 19 + openWinCount * 11 + Math.floor(Math.random() * 48)) % 76);
+      const color = base > 82 ? '#ff4757' : base > 62 ? '#ffd83b' : '#00ff66';
+      return `<div class="w95-sysmon-bar" style="height:${base}%;background:${color};"></div>`;
+    }).join('');
+
+    screen.innerHTML = `
+      <div class="w95-sysmon-row"><span>USER / POINT</span><span style="color:#ffd83b;">${safeEsc(uname)} (${safeEsc(pts)})</span></div>
+      <div class="w95-sysmon-row"><span>ARCHIVE DB</span><span>${itemCount} RECORDS</span></div>
+      <div class="w95-sysmon-row"><span>ACTIVE TASKS</span><span>${openWinCount} WINDOWS</span></div>
+      <div class="w95-sysmon-bars">${bars}</div>
+    `;
+  }
+
+  function openSystemMonitorWidget() {
+    const sysIcon = `
+      <svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="2" width="12" height="12" fill="#111111" stroke="#ffffff" stroke-width="1"/>
+        <path fill="#00ff66" d="M3 10h2v3H3v-3zm3-3h2v6H6V7zm3-2h2v8H9V5zm3 4h1v4h-1V9z"/>
+      </svg>`;
+
+    createWidgetShell({
+      id: 'widget-sysmon',
+      title: 'SysMon 95 (전산 모니터)',
+      iconSvg: sysIcon,
+      width: 232,
+      defaultLeft: 24,
+      defaultTop: 360,
+      defaultDesktopPinned: true,
+      bodyHtml: `<div id="w95-sysmon-screen" class="w95-sysmon-screen">로딩 중...</div>`
+    });
+
+    renderSystemMonitorUI();
+    if (!widgetStore.sysmonTimer) {
+      widgetStore.sysmonTimer = setInterval(renderSystemMonitorUI, 1500);
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 8. 사서교사 임용(부산) 2차 면접 대비 위젯 + 내장 브라우저 연결
   // ------------------------------------------------------------
   function launchBusanInterviewInBrowser() {
     beep('open');
@@ -2375,6 +3085,7 @@
       width: 288,
       defaultLeft: 420,
       defaultTop: 350,
+      defaultDesktopPinned: false,
       bodyHtml: `
         <div class="w95-interview-box">
           <div class="w95-interview-badge">BUSAN · LIB TEACHER 2ND</div>
@@ -2399,6 +3110,133 @@
     }
   }
 
+  // ------------------------------------------------------------
+  // 9. 바탕화면 위젯 런처 / 관리 창 & 우하단 미니 트레이
+  // ------------------------------------------------------------
+  function toggleDesktopWidget(id, openerFn) {
+    const existing = widgetStore.widgets.get(id);
+    if (existing && !existing.classList.contains('hidden')) {
+      beep('close');
+      stopWidgetMedia(existing);
+      existing.classList.add('hidden');
+      saveWidgetPosition(
+        id,
+        existing.offsetLeft,
+        existing.offsetTop,
+        false,
+        existing.classList.contains('desktop-pinned')
+      );
+    } else {
+      beep('open');
+      openerFn();
+    }
+  }
+
+  function resetDesktopWidgets() {
+    beep('open');
+    try {
+      localStorage.removeItem(WIDGET_STATE_KEY);
+    } catch {}
+    widgetStore.widgets.forEach((el, id) => {
+      stopWidgetMedia(el);
+      el.remove();
+      widgetStore.widgets.delete(id);
+    });
+    openClockWidget();
+    openCalendarWidget();
+  }
+
+  function openWidgetLauncher() {
+    const dockIcon = `
+      <svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="2" width="5" height="5" fill="#ffd83b" stroke="#111111" stroke-width="1"/>
+        <rect x="9" y="2" width="5" height="5" fill="#48dbfb" stroke="#111111" stroke-width="1"/>
+        <rect x="2" y="9" width="5" height="5" fill="#2ed573" stroke="#111111" stroke-width="1"/>
+        <rect x="9" y="9" width="5" height="5" fill="#ff9ff3" stroke="#111111" stroke-width="1"/>
+      </svg>`;
+
+    const el = createWidgetShell({
+      id: 'widget-launcher',
+      title: 'Desktop Gadgets (위젯 관리)',
+      iconSvg: dockIcon,
+      width: 276,
+      defaultLeft: 260,
+      defaultTop: 96,
+      defaultDesktopPinned: false,
+      bodyHtml: `
+        <div style="font-size:0.74rem;font-weight:800;color:#222;margin-bottom:8px;line-height:1.4;">
+          바탕화면에 띄울 위젯을 선택하십시오. 각 위젯 상단의 <b>[DESK]</b> 버튼을 누르면 바탕화면 배경에 고정됩니다.
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px;">
+          <button type="button" class="w95-mini-btn" id="w95-dock-clock">시계 (Clock 95)</button>
+          <button type="button" class="w95-mini-btn" id="w95-dock-cal">옛날 캘린더</button>
+          <button type="button" class="w95-mini-btn" id="w95-dock-memo">바탕화면 메모</button>
+          <button type="button" class="w95-mini-btn" id="w95-dock-sysmon">시스템 모니터</button>
+          <button type="button" class="w95-mini-btn" id="w95-dock-cd">CD 플레이어</button>
+          <button type="button" class="w95-mini-btn" id="w95-dock-mood">기분별 음악 AI</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:6px;">
+          <button type="button" class="w95-mini-btn" id="w95-dock-interview">부산 사서교사 면접</button>
+          <button type="button" class="w95-mini-btn active" id="w95-dock-reset" title="시계·캘린더 기본 위치로 초기화">기본 배치</button>
+        </div>
+      `
+    });
+
+    if (!el.dataset.dockBound) {
+      el.dataset.dockBound = 'true';
+      el.querySelector('#w95-dock-clock')?.addEventListener('click', () =>
+        toggleDesktopWidget('widget-clock', openClockWidget)
+      );
+      el.querySelector('#w95-dock-cal')?.addEventListener('click', () =>
+        toggleDesktopWidget('widget-calendar', openCalendarWidget)
+      );
+      el.querySelector('#w95-dock-memo')?.addEventListener('click', () =>
+        toggleDesktopWidget('widget-sticky-note', openStickyNoteWidget)
+      );
+      el.querySelector('#w95-dock-sysmon')?.addEventListener('click', () =>
+        toggleDesktopWidget('widget-sysmon', openSystemMonitorWidget)
+      );
+      el.querySelector('#w95-dock-cd')?.addEventListener('click', () =>
+        toggleDesktopWidget('widget-cd-player', openCdPlayerWidget)
+      );
+      el.querySelector('#w95-dock-mood')?.addEventListener('click', () =>
+        toggleDesktopWidget('widget-mood-music', openMoodMusicWidget)
+      );
+      el.querySelector('#w95-dock-interview')?.addEventListener('click', () =>
+        toggleDesktopWidget('widget-busan-interview', openBusanInterviewWidget)
+      );
+      el.querySelector('#w95-dock-reset')?.addEventListener('click', () => {
+        resetDesktopWidgets();
+      });
+    }
+  }
+
+  function mountDesktopWidgetTray() {
+    if (document.getElementById('w95-desktop-widget-tray')) return;
+    const tray = document.createElement('div');
+    tray.id = 'w95-desktop-widget-tray';
+    tray.innerHTML = `
+      <button type="button" id="w95-tray-clock" title="바탕화면 시계 열기/닫기">시계</button>
+      <button type="button" id="w95-tray-cal" title="바탕화면 옛날 캘린더 열기/닫기">달력</button>
+      <button type="button" id="w95-tray-memo" title="바탕화면 메모 열기/닫기">메모</button>
+      <button type="button" id="w95-tray-more" style="background:#ffd83b;" title="전체 바탕화면 위젯 관리">+위젯</button>
+    `;
+    (document.getElementById('dynamic-windows-container') || document.body).appendChild(tray);
+
+    tray.querySelector('#w95-tray-clock')?.addEventListener('click', () =>
+      toggleDesktopWidget('widget-clock', openClockWidget)
+    );
+    tray.querySelector('#w95-tray-cal')?.addEventListener('click', () =>
+      toggleDesktopWidget('widget-calendar', openCalendarWidget)
+    );
+    tray.querySelector('#w95-tray-memo')?.addEventListener('click', () =>
+      toggleDesktopWidget('widget-sticky-note', openStickyNoteWidget)
+    );
+    tray.querySelector('#w95-tray-more')?.addEventListener('click', () => {
+      toggleDesktopWidget('widget-launcher', openWidgetLauncher);
+    });
+  }
+
   function handleWidgetViewportResize() {
     syncWidgetViewportVars();
     widgetStore.widgets.forEach((el, id) => {
@@ -2414,7 +3252,7 @@
       el.style.left = `${clamped.left}px`;
       el.style.top = `${clamped.top}px`;
       if (!id.startsWith('widget-gray-noise-popup-')) {
-        saveWidgetPosition(id, clamped.left, clamped.top, true);
+        saveWidgetPosition(id, clamped.left, clamped.top, true, el.classList.contains('desktop-pinned'));
       }
     });
   }
@@ -2429,10 +3267,22 @@
     ensureWidgetStyles();
     syncWidgetViewportVars();
     bindPlaybackSyncEvents();
+    mountDesktopWidgetTray();
+
     const saved = loadSavedWidgetPositions();
+    const { isMobile } = getViewportMetrics();
+
+    // 데스크톱 첫 방문 시 시계 & 옛날 캘린더를 바탕화면에 기본 배치 (사용자가 명시적으로 닫아둔 경우 제외)
+    const shouldAutoShowClock =
+      saved['widget-clock'] ? Boolean(saved['widget-clock'].open) : !isMobile;
+    const shouldAutoShowCal =
+      saved['widget-calendar'] ? Boolean(saved['widget-calendar'].open) : !isMobile;
+
+    if (shouldAutoShowClock) openClockWidget();
+    if (shouldAutoShowCal) openCalendarWidget();
+    if (saved['widget-sticky-note']?.open) openStickyNoteWidget();
+    if (saved['widget-sysmon']?.open) openSystemMonitorWidget();
     if (saved['widget-cd-player']?.open) openCdPlayerWidget();
-    if (saved['widget-clock']?.open) openClockWidget();
-    if (saved['widget-calendar']?.open) openCalendarWidget();
     if (saved['widget-mood-music']?.open) openMoodMusicWidget();
     if (saved['widget-busan-interview']?.open) openBusanInterviewWidget();
   });
@@ -2442,6 +3292,10 @@
     openCdPlayer: openCdPlayerWidget,
     openClock: openClockWidget,
     openCalendar: openCalendarWidget,
+    openStickyNote: openStickyNoteWidget,
+    openSystemMonitor: openSystemMonitorWidget,
+    openWidgetLauncher,
+    resetDesktopWidgets,
     openMoodMusic: openMoodMusicWidget,
     openBusanInterview: openBusanInterviewWidget,
     openInterviewInBrowser: launchBusanInterviewInBrowser,
@@ -2464,6 +3318,8 @@
       syncTracksFromArchive();
       renderCdPlayerUI();
       renderMoodMusicUI();
+      renderCalendarUI();
+      renderSystemMonitorUI();
     }
   };
 })();
