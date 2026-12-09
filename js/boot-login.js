@@ -10,7 +10,7 @@ const SESSION_USER_KEY = 'myarchive95_current_user_v2';
 const USERS_CACHE_KEY = 'myarchive95_users_cache_v2';
 const LOGIN_RESPONSIVE_STYLE_ID = 'myarchive95-login-responsive-style';
 const AVATAR_POPUP_ID = 'win95-avatar-picker-popup';
-const DEFAULT_USER_POINTS = 10000;
+const DEFAULT_USER_POINTS = 0;
 
 if (typeof window.__BOOT_STOP_AT_BIOS !== 'boolean') {
   window.__BOOT_STOP_AT_BIOS = false;
@@ -747,7 +747,7 @@ function openAccountSettingsModal() {
           </div>
         ` : `
           <div style="font-size:0.8rem;color:#333;padding:8px;background:#fff;border:1.5px solid #808080;margin-bottom:10px;">
-            공용 단말기 회선으로 접속 중입니다. 개인 서재 및 통합 포인트 적립·투자를 이용하려면 [로그아웃 / 계정 전환]을 누르십시오.
+            공용 단말기 회선으로 접속 중입니다. 개인 서재 및 통합 포인트 기능을 이용하려면 [로그아웃 / 계정 전환]을 누르십시오.
           </div>
         `}
         <div class="win95-logon-actions" style="justify-content:space-between;margin-top:14px;gap:6px;flex-wrap:wrap;">
@@ -1042,7 +1042,7 @@ function finishDesktopLogin(userObj, options = {}) {
   const statusLeft = document.getElementById('status-left');
   if (statusLeft) {
     if (options.isNewSignup) {
-      statusLeft.textContent = `[NEW USER] ${userObj.username}님 개설 완료 — 가입 축하금 ${normalizedPts.toLocaleString('ko-KR')} pt가 전산 원장에 지급되었습니다`;
+      statusLeft.textContent = `[NEW USER] ${userObj.username}님 개설 완료 — 가용 포인트 ${normalizedPts.toLocaleString('ko-KR')} pt`;
     } else if (normRole === 'public') {
       statusLeft.textContent = '[GUEST] 공용 단말기 접속 중 — 광장 게시판 및 공용 자료 열람 활성화';
     } else if (isAdmin) {
