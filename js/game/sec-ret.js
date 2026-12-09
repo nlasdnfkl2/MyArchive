@@ -1,11 +1,11 @@
 // ============================================================
-// MY-ARCHIVE 95 OS — SEC-RET (1-Sec Turn Chess Return Defense + Class Shop & Inheritance)
-// (Self-Explanatory Visual UI, RET Ghost Trail, Keyboard Shortcuts, Retro Scanline FX)
+// MY-ARCHIVE 95 OS — SEC-RET (1-Sec Turn Chess Return Defense + Combat/Defense FX)
+// (Class Shop, Inheritance, Skill-Specific Attack/Hit & Defense Visual FX)
 // ============================================================
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.secRet = 'v2026.12.09-sec-ret-v8-class-shop';
+  window.__MOD_VERSIONS.secRet = 'v2026.12.09-sec-ret-v9-combat-fx';
 
   window.GamePackModules = window.GamePackModules || {};
 
@@ -22,7 +22,7 @@
 
   const BOARD_SIZE = 7;
   const MAX_LEVEL = 30;
-  const STEP_MS = 220;
+  const STEP_MS = 230;
   const CHOICE_LEVELS = new Set([2, 3, 4, 5, 7, 9, 12, 15, 18, 20, 23, 27, 30]);
 
   const SECRET_EXE_ICON_SVG = `
@@ -40,47 +40,12 @@
       idle: `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" fill="#000080" stroke="#ffe600" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#05d9e8"/></svg>`,
       move: `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" fill="#111" stroke="#39ff14" stroke-width="2"/><polygon points="9,8 17,12 9,16" fill="#ffe600"/></svg>`,
       retEcho: `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" fill="none" stroke="#00f5d4" stroke-width="2" stroke-dasharray="3 2"/></svg>`,
-      // 폰: 중장 방패 기사
-      pawn: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="7" y="3" width="10" height="5" fill="#74b9ff" stroke="#111" stroke-width="1.5"/>
-        <rect x="9" y="5" width="6" height="2" fill="#ffe600"/>
-        <rect x="5" y="9" width="7" height="10" fill="#0984e3" stroke="#111" stroke-width="1.5"/>
-        <rect x="7" y="11" width="3" height="6" fill="#ffe600"/>
-        <rect x="13" y="9" width="6" height="9" fill="#dfe6e9" stroke="#111" stroke-width="1.5"/>
-        <rect x="16" y="6" width="2" height="6" fill="#ffffff"/>
-      </svg>`,
-      // 나이트: 기동 기마 기사
-      knight: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true">
-        <polygon points="7,19 8,8 15,4 18,8 14,12 17,19" fill="#ff9f43" stroke="#111" stroke-width="1.5"/>
-        <rect x="11" y="6" width="2" height="2" fill="#111"/>
-        <rect x="6" y="13" width="4" height="6" fill="#e67e22" stroke="#111" stroke-width="1.2"/>
-      </svg>`,
-      // 비숍: 대각 프리즘 사제
-      bishop: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true">
-        <polygon points="12,2 17,9 15,19 9,19 7,9" fill="#a29bfe" stroke="#111" stroke-width="1.5"/>
-        <rect x="11" y="5" width="2" height="5" fill="#ffe600"/>
-        <rect x="9" y="7" width="6" height="2" fill="#ffe600"/>
-      </svg>`,
-      // 룩: 창을 든 말 탄 중기병
-      rook: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="4" y="13" width="13" height="6" fill="#d63031" stroke="#111" stroke-width="1.5"/>
-        <rect x="6" y="7" width="7" height="6" fill="#ffe600" stroke="#111" stroke-width="1.4"/>
-        <rect x="7" y="4" width="5" height="3" fill="#ff7675" stroke="#111" stroke-width="1.2"/>
-        <rect x="13" y="9" width="9" height="2" fill="#05d9e8"/>
-        <polygon points="21,7 24,10 21,13" fill="#ffffff"/>
-      </svg>`,
-      // 퀸: 전방위 왕관 지휘관
-      queen: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true">
-        <polygon points="4,8 7,12 12,5 17,12 20,8 18,19 6,19" fill="#ffe600" stroke="#111" stroke-width="1.5"/>
-        <circle cx="12" cy="13" r="2.2" fill="#ff2a6d"/>
-      </svg>`,
-      // 킹: 만능 계승 군주
-      king: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true">
-        <rect x="11" y="2" width="2" height="5" fill="#ffe600"/>
-        <rect x="9" y="4" width="6" height="2" fill="#ffe600"/>
-        <rect x="6" y="7" width="12" height="12" fill="#2d3436" stroke="#ffe600" stroke-width="1.6"/>
-        <polygon points="8,11 12,8 16,11 15,17 9,17" fill="#00f5d4"/>
-      </svg>`
+      pawn: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><rect x="7" y="3" width="10" height="5" fill="#74b9ff" stroke="#111" stroke-width="1.5"/><rect x="9" y="5" width="6" height="2" fill="#ffe600"/><rect x="5" y="9" width="7" height="10" fill="#0984e3" stroke="#111" stroke-width="1.5"/><rect x="7" y="11" width="3" height="6" fill="#ffe600"/><rect x="13" y="9" width="6" height="9" fill="#dfe6e9" stroke="#111" stroke-width="1.5"/><rect x="16" y="6" width="2" height="6" fill="#ffffff"/></svg>`,
+      knight: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><polygon points="7,19 8,8 15,4 18,8 14,12 17,19" fill="#ff9f43" stroke="#111" stroke-width="1.5"/><rect x="11" y="6" width="2" height="2" fill="#111"/><rect x="6" y="13" width="4" height="6" fill="#e67e22" stroke="#111" stroke-width="1.2"/></svg>`,
+      bishop: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><polygon points="12,2 17,9 15,19 9,19 7,9" fill="#a29bfe" stroke="#111" stroke-width="1.5"/><rect x="11" y="5" width="2" height="5" fill="#ffe600"/><rect x="9" y="7" width="6" height="2" fill="#ffe600"/></svg>`,
+      rook: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="13" width="13" height="6" fill="#d63031" stroke="#111" stroke-width="1.5"/><rect x="6" y="7" width="7" height="6" fill="#ffe600" stroke="#111" stroke-width="1.4"/><rect x="7" y="4" width="5" height="3" fill="#ff7675" stroke="#111" stroke-width="1.2"/><rect x="13" y="9" width="9" height="2" fill="#05d9e8"/><polygon points="21,7 24,10 21,13" fill="#ffffff"/></svg>`,
+      queen: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><polygon points="4,8 7,12 12,5 17,12 20,8 18,19 6,19" fill="#ffe600" stroke="#111" stroke-width="1.5"/><circle cx="12" cy="13" r="2.2" fill="#ff2a6d"/></svg>`,
+      king: `<svg viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true"><rect x="11" y="2" width="2" height="5" fill="#ffe600"/><rect x="9" y="4" width="6" height="2" fill="#ffe600"/><rect x="6" y="7" width="12" height="12" fill="#2d3436" stroke="#ffe600" stroke-width="1.6"/><polygon points="8,11 12,8 16,11 15,17 9,17" fill="#00f5d4"/></svg>`
     },
     attacks: {
       pawnShield: `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path d="M4 3h10v6l-5 6-5-6V3z" fill="#0984e3" stroke="#111" stroke-width="1.4"/><rect x="8" y="5" width="2" height="6" fill="#ffe600"/></svg>`,
@@ -92,6 +57,20 @@
       queen: `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><polygon points="2,14 4,5 9,10 14,5 16,14" fill="#ffe600" stroke="#111" stroke-width="1.2"/></svg>`,
       retEchoStrike: `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="6" fill="none" stroke="#00f5d4" stroke-width="2"/><circle cx="9" cy="9" r="2" fill="#00f5d4"/></svg>`,
       retRewindWave: `<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><polygon points="11,3 4,9 11,15" fill="#39ff14" stroke="#111" stroke-width="1.2"/></svg>`
+    },
+    fx: {
+      shieldBash: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v7l-7 9-7-9V4z" fill="rgba(9,132,227,0.55)" stroke="#74b9ff" stroke-width="2"/><path d="M10 7h4v8h-4z" fill="#ffe600"/></svg>`,
+      lanceBeam: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="9" width="15" height="6" fill="rgba(5,217,232,0.55)" stroke="#05d9e8" stroke-width="1.6"/><polygon points="15,5 23,12 15,19" fill="#ffe600" stroke="#111" stroke-width="1.4"/></svg>`,
+      prismBeam: `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 22,12 12,22 2,12" fill="rgba(162,155,254,0.48)" stroke="#a29bfe" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#ffffff"/></svg>`,
+      knightShock: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="rgba(255,159,67,0.42)" stroke="#ff9f43" stroke-width="2.2" stroke-dasharray="4 2"/><polygon points="12,5 15,12 12,19 9,12" fill="#ffe600"/></svg>`,
+      queenWave: `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 15,9 22,12 15,15 12,22 9,15 2,12 9,9" fill="rgba(255,230,0,0.55)" stroke="#ff2a6d" stroke-width="1.6"/></svg>`,
+      kingSlash: `<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="3" x2="21" y2="21" stroke="#00f5d4" stroke-width="3.5"/><line x1="21" y1="3" x2="3" y2="21" stroke="#ffe600" stroke-width="2"/></svg>`,
+      retPulse: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#00f5d4" stroke-width="2.2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#39ff14" stroke-width="2"/></svg>`,
+      critSpark: `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1 14,8 22,6 16,12 22,18 14,16 12,23 10,16 2,18 8,12 2,6 10,8" fill="#ffe600" stroke="#ff2a6d" stroke-width="1.4"/></svg>`,
+      aegisDome: `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="rgba(5,217,232,0.34)" stroke="#05d9e8" stroke-width="2.4"/><polygon points="12,6 17,9 17,15 12,18 7,15 7,9" fill="none" stroke="#ffffff" stroke-width="1.3"/></svg>`,
+      shieldBlock: `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="rgba(5,217,232,0.55)" stroke="#ffffff" stroke-width="2.5"/><path d="M8 12l3 3 5-6" fill="none" stroke="#ffe600" stroke-width="2.4"/></svg>`,
+      thornSpike: `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 15,9 22,12 15,15 12,22 9,15 2,12 9,9" fill="#a29bfe" stroke="#111" stroke-width="1.5"/></svg>`,
+      returnVortex: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="rgba(57,255,20,0.35)" stroke="#39ff14" stroke-width="2.5" stroke-dasharray="5 3"/><polygon points="13,6 7,12 13,18" fill="#ffe600"/></svg>`
     },
     enemies: {
       pawn: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="6" r="3.5" fill="#d63031"/><rect x="6" y="10" width="8" height="6" fill="#d63031"/></svg>`,
@@ -111,7 +90,7 @@
   };
 
   // ------------------------------------------------------------
-  // 6종 체스 기물 캐릭터 정의 (포인트 해금 · 고유 공격 · 고유 진화 · 전승)
+  // 6종 체스 기물 캐릭터 정의
   // ------------------------------------------------------------
   const CHARACTER_CLASSES = {
     pawn: {
@@ -247,6 +226,7 @@
     return {
       hero: { ...FALLBACK_SPRITES.hero, ...(bank.hero || {}) },
       attacks: { ...FALLBACK_SPRITES.attacks, ...(bank.attacks || {}) },
+      fx: { ...FALLBACK_SPRITES.fx, ...(bank.fx || {}) },
       enemies: { ...FALLBACK_SPRITES.enemies, ...(bank.enemies || {}) },
       abilities: { ...FALLBACK_SPRITES.abilities, ...(bank.abilities || {}) }
     };
@@ -299,14 +279,15 @@
         background:
           repeating-linear-gradient(
             to bottom,
-            rgba(0, 0, 0, 0.13) 0px,
-            rgba(0, 0, 0, 0.13) 1px,
+            rgba(0, 0, 0, 0.12) 0px,
+            rgba(0, 0, 0, 0.12) 1px,
             rgba(255, 255, 255, 0.02) 1px,
             rgba(255, 255, 255, 0.02) 3px
           ),
-          radial-gradient(circle at center, transparent 68%, rgba(0, 0, 0, 0.25) 100%);
+          radial-gradient(circle at center, transparent 70%, rgba(0, 0, 0, 0.22) 100%);
       }
 
+      /* 보드 & 피격 쉐이크 */
       @keyframes secBoardShake {
         0%, 100% { transform: translate(0, 0); }
         20% { transform: translate(-4px, 2px); }
@@ -315,39 +296,99 @@
         80% { transform: translate(3px, 2px); }
       }
       @keyframes secHitFlash {
-        0% { transform: scale(1.18); filter: brightness(2) contrast(1.25); }
-        50% { transform: scale(0.94); filter: brightness(1.4); }
+        0% { transform: scale(1.2); filter: brightness(2.2) contrast(1.3); }
+        50% { transform: scale(0.92); filter: brightness(1.5); }
         100% { transform: scale(1); filter: brightness(1); }
       }
       @keyframes secFloatUp {
-        0% { transform: translateY(4px) scale(0.85); opacity: 1; }
-        70% { transform: translateY(-9px) scale(1.06); opacity: 1; }
-        100% { transform: translateY(-15px) scale(1); opacity: 0; }
+        0% { transform: translateY(5px) scale(0.82); opacity: 1; }
+        65% { transform: translateY(-9px) scale(1.08); opacity: 1; }
+        100% { transform: translateY(-16px) scale(0.96); opacity: 0; }
       }
-      @keyframes secBeamFlash {
-        0% { opacity: 0.76; transform: scale(1.06); }
-        100% { opacity: 0.22; transform: scale(1); }
+
+      /* 스킬별 전용 모션 애니메이션 */
+      @keyframes secFxLanceThrust {
+        0% { opacity: 0.98; transform: scale(0.75); filter: brightness(1.6); }
+        55% { opacity: 0.92; transform: scale(1.08); }
+        100% { opacity: 0.18; transform: scale(1); }
+      }
+      @keyframes secFxShieldBash {
+        0% { opacity: 0.98; transform: scale(0.65); }
+        50% { opacity: 0.95; transform: scale(1.16); }
+        100% { opacity: 0.2; transform: scale(1); }
+      }
+      @keyframes secFxRippleRing {
+        0% { opacity: 0.95; transform: scale(0.45); }
+        70% { opacity: 0.8; transform: scale(1.12); }
+        100% { opacity: 0.12; transform: scale(1.25); }
+      }
+      @keyframes secFxSlashCross {
+        0% { opacity: 1; transform: scale(0.5) rotate(-18deg); }
+        50% { opacity: 0.95; transform: scale(1.14) rotate(0deg); }
+        100% { opacity: 0.15; transform: scale(1) rotate(8deg); }
+      }
+      @keyframes secFxCritBurst {
+        0% { opacity: 1; transform: scale(0.4) rotate(0deg); filter: brightness(1.8); }
+        50% { opacity: 1; transform: scale(1.24) rotate(25deg); }
+        100% { opacity: 0; transform: scale(1.35) rotate(45deg); }
+      }
+      @keyframes secFxDefenseDome {
+        0% { opacity: 0.2; transform: scale(0.6); }
+        45% { opacity: 0.98; transform: scale(1.12); filter: brightness(1.4); }
+        100% { opacity: 0.35; transform: scale(1); }
+      }
+      @keyframes secFxReturnVortex {
+        0% { opacity: 1; transform: scale(1.3) rotate(180deg); }
+        60% { opacity: 0.9; transform: scale(0.95) rotate(0deg); }
+        100% { opacity: 0.2; transform: scale(1.1) rotate(-90deg); }
       }
       @keyframes secHeroBob {
         0%, 100% { transform: translateY(0px); }
         50% { transform: translateY(-2px); }
       }
 
-      .sec-board-shake {
-        animation: secBoardShake 0.24s steps(4);
+      .sec-board-shake { animation: secBoardShake 0.24s steps(4); }
+      .sec-cell-hit { animation: secHitFlash 0.26s steps(3); }
+      .sec-dmg-pop { animation: secFloatUp 0.56s steps(5) forwards; }
+      .sec-hero-idle { animation: secHeroBob 1.1s steps(2) infinite; }
+
+      .sec-fx-overlay {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
-      .sec-cell-hit {
-        animation: secHitFlash 0.25s steps(3);
+      .sec-fx-overlay svg {
+        width: 88% !important;
+        height: 88% !important;
+        display: block;
       }
-      .sec-dmg-pop {
-        animation: secFloatUp 0.52s steps(5) forwards;
+      .sec-fx-lance { animation: secFxLanceThrust 0.32s steps(4) forwards; }
+      .sec-fx-bash { animation: secFxShieldBash 0.3s steps(4) forwards; }
+      .sec-fx-ripple { animation: secFxRippleRing 0.36s steps(4) forwards; }
+      .sec-fx-slash { animation: secFxSlashCross 0.28s steps(3) forwards; }
+      .sec-fx-crit { animation: secFxCritBurst 0.38s steps(4) forwards; }
+      .sec-fx-defense { animation: secFxDefenseDome 0.42s steps(4) forwards; }
+      .sec-fx-vortex { animation: secFxReturnVortex 0.45s steps(5) forwards; }
+
+      .sec-shield-aura {
+        position: absolute;
+        inset: 2px;
+        border: 2px solid #05d9e8;
+        box-shadow: inset 0 0 6px rgba(5, 217, 232, 0.75);
+        pointer-events: none;
+        z-index: 2;
       }
-      .sec-beam-fx {
-        animation: secBeamFlash 0.28s steps(3) forwards;
+      .sec-slow-aura {
+        position: absolute;
+        inset: 2px;
+        border: 1.5px dashed #a29bfe;
+        pointer-events: none;
+        z-index: 1;
       }
-      .sec-hero-idle {
-        animation: secHeroBob 1.1s steps(2) infinite;
-      }
+
       .sec-move-tile:hover {
         filter: brightness(1.12);
         box-shadow: inset 0 0 0 2px #111111, 0 0 10px rgba(255, 230, 0, 0.85) !important;
@@ -370,10 +411,9 @@
   }
 
   // ------------------------------------------------------------
-  // 능력 카드 풀: 공용 증폭 + 기물별 고유 진화 + 타 기물 능력 차용
+  // 능력 카드 풀
   // ------------------------------------------------------------
   const ABILITY_POOL = [
-    // [공용 스탯 & 시간 도약]
     {
       id: 'mult_atk',
       kind: 'mult',
@@ -443,8 +483,6 @@
         api.gainLevels(2, true);
       }
     },
-
-    // [폰(PAWN) 고유 진화 & 타 기물 차용]
     {
       id: 'sig_pawn_bastion',
       kind: 'signature',
@@ -485,8 +523,6 @@
         st.attacks.pawnShield = (st.attacks.pawnShield || 0) + 1;
       }
     },
-
-    // [룩(ROOK · 말 탄 창기병) 고유 진화 & 타 기물 차용]
     {
       id: 'sig_rook_cavalry_charge',
       kind: 'signature',
@@ -525,8 +561,6 @@
         st.attacks.rookLance = (st.attacks.rookLance || 0) + 1;
       }
     },
-
-    // [나이트(KNIGHT) 고유 진화 & 타 기물 차용]
     {
       id: 'sig_knight_trample',
       kind: 'signature',
@@ -553,8 +587,6 @@
         st.attacks.knight = (st.attacks.knight || 0) + 1;
       }
     },
-
-    // [비숍(BISHOP) 고유 진화 & 타 기물 차용]
     {
       id: 'sig_bishop_refract',
       kind: 'signature',
@@ -580,8 +612,6 @@
         st.attacks.bishop = (st.attacks.bishop || 0) + 1;
       }
     },
-
-    // [퀸(QUEEN) 고유 진화 & 타 기물 차용]
     {
       id: 'sig_queen_dominion',
       kind: 'signature',
@@ -607,8 +637,6 @@
         st.attacks.queen = (st.attacks.queen || 0) + 1;
       }
     },
-
-    // [킹(KING) 전용 군주 진화]
     {
       id: 'sig_king_sovereign',
       kind: 'signature',
@@ -624,8 +652,6 @@
         st.hp = Math.min(getMaxHp(st), st.hp + 20);
       }
     },
-
-    // [RET & 시간 방어 보조 모듈]
     {
       id: 'atk_ret_echo',
       kind: 'attack',
@@ -693,14 +719,13 @@
   ];
 
   // ------------------------------------------------------------
-  // 포인트 & 캐릭터 해금 저장소 연동
+  // 포인트 & 캐릭터 해금 저장소
   // ------------------------------------------------------------
   function loadUnlockedChars() {
     try {
       const raw = localStorage.getItem(UNLOCKED_CHARS_KEY);
       const arr = raw ? JSON.parse(raw) : [];
-      const set = new Set(['pawn', ...(Array.isArray(arr) ? arr : [])]);
-      return Array.from(set);
+      return Array.from(new Set(['pawn', ...(Array.isArray(arr) ? arr : [])]));
     } catch {
       return ['pawn'];
     }
@@ -724,9 +749,7 @@
 
   function saveSelectedCharId(id) {
     try {
-      if (CHARACTER_CLASSES[id]) {
-        localStorage.setItem(SELECTED_CHAR_KEY, id);
-      }
+      if (CHARACTER_CLASSES[id]) localStorage.setItem(SELECTED_CHAR_KEY, id);
     } catch {}
   }
 
@@ -835,18 +858,12 @@
   // 리더보드 & GAS 연동
   // ------------------------------------------------------------
   function getGasUrl() {
-    if (typeof GAS_WEB_APP_URL === 'string' && GAS_WEB_APP_URL.trim()) {
-      return GAS_WEB_APP_URL.trim();
-    }
-    if (typeof window.GAS_WEB_APP_URL === 'string' && window.GAS_WEB_APP_URL.trim()) {
+    if (typeof GAS_WEB_APP_URL === 'string' && GAS_WEB_APP_URL.trim()) return GAS_WEB_APP_URL.trim();
+    if (typeof window.GAS_WEB_APP_URL === 'string' && window.GAS_WEB_APP_URL.trim())
       return window.GAS_WEB_APP_URL.trim();
-    }
-    if (typeof APPS_SCRIPT_URL === 'string' && APPS_SCRIPT_URL.trim()) {
-      return APPS_SCRIPT_URL.trim();
-    }
-    if (typeof window.APPS_SCRIPT_URL === 'string' && window.APPS_SCRIPT_URL.trim()) {
+    if (typeof APPS_SCRIPT_URL === 'string' && APPS_SCRIPT_URL.trim()) return APPS_SCRIPT_URL.trim();
+    if (typeof window.APPS_SCRIPT_URL === 'string' && window.APPS_SCRIPT_URL.trim())
       return window.APPS_SCRIPT_URL.trim();
-    }
     return DEFAULT_GAS_URL;
   }
 
@@ -856,12 +873,10 @@
         const u = getCurrentUser();
         if (u && u.username) return String(u.username).trim();
       }
-      if (window.currentUser && window.currentUser.username) {
+      if (window.currentUser && window.currentUser.username)
         return String(window.currentUser.username).trim();
-      }
-      if (window.activeUser && window.activeUser.username) {
+      if (window.activeUser && window.activeUser.username)
         return String(window.activeUser.username).trim();
-      }
     } catch {}
     return '문태양';
   }
@@ -882,7 +897,10 @@
 
   function saveCachedLeaderboard(entries) {
     try {
-      localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify(Array.isArray(entries) ? entries : []));
+      localStorage.setItem(
+        LEADERBOARD_CACHE_KEY,
+        JSON.stringify(Array.isArray(entries) ? entries : [])
+      );
     } catch {}
   }
 
@@ -907,10 +925,7 @@
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'submit_secret_score',
-        ...payload
-      })
+      body: JSON.stringify({ action: 'submit_secret_score', ...payload })
     });
     const data = await res.json();
     if (data && data.status === 'success' && Array.isArray(data.entries)) {
@@ -920,7 +935,7 @@
   }
 
   // ------------------------------------------------------------
-  // 전투 수치 및 초기 상태 생성
+  // 전투 수치 & 전용 시각 이펙트 기록
   // ------------------------------------------------------------
   function getMaxHp(st) {
     return Math.max(20, Math.round(st.baseMaxHp * st.multHp));
@@ -938,6 +953,29 @@
 
   function xpRequiredForLevel(lv) {
     return Math.round(24 + lv * 11 + Math.pow(lv, 1.35) * 2.2);
+  }
+
+  function dirToAngle(dx, dy) {
+    return Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+  }
+
+  /**
+   * 셀별 공격/스킬/방어 시각 이펙트 누적기
+   * @param {Object} opts { color, text, isHit, fxKind, angle, isCrit, defKind }
+   */
+  function markFx(st, x, y, opts = {}) {
+    if (x < 0 || y < 0 || x >= BOARD_SIZE || y >= BOARD_SIZE) return;
+    const key = `${x},${y}`;
+    const prev = st.fxCells.get(key) || {};
+    st.fxCells.set(key, {
+      color: opts.color || prev.color || '#05d9e8',
+      text: opts.text || prev.text || '',
+      isHit: Boolean(opts.isHit || prev.isHit),
+      fxKind: opts.fxKind || prev.fxKind || '',
+      angle: Number.isFinite(opts.angle) ? opts.angle : prev.angle || 0,
+      isCrit: Boolean(opts.isCrit || prev.isCrit),
+      defKind: opts.defKind || prev.defKind || ''
+    });
   }
 
   function createInitialState(charId = 'pawn') {
@@ -1009,12 +1047,20 @@
       logs: [`00s · ${cls.name} 출격`]
     };
 
-    if (typeof cls.initLoadout === 'function') {
-      cls.initLoadout(st);
-    }
+    if (typeof cls.initLoadout === 'function') cls.initLoadout(st);
     st.hp = getMaxHp(st);
     st.history[0].hp = st.hp;
     st.history[0].shield = st.shield;
+
+    // 출격 직후 방어막 보유 시 개시 이펙트
+    if (st.shield > 0) {
+      markFx(st, startX, startY, {
+        color: '#05d9e8',
+        text: `SHD ${st.shield}`,
+        defKind: 'aegisDome'
+      });
+    }
+
     spawnInitialEnemies(st);
     return st;
   }
@@ -1022,16 +1068,6 @@
   function pushLog(st, msg) {
     st.logs.unshift(msg);
     if (st.logs.length > 6) st.logs.length = 6;
-  }
-
-  function markFx(st, x, y, color, text = '', isHit = false) {
-    if (x < 0 || y < 0 || x >= BOARD_SIZE || y >= BOARD_SIZE) return;
-    const prev = st.fxCells.get(`${x},${y}`);
-    st.fxCells.set(`${x},${y}`, {
-      color,
-      text: text || (prev ? prev.text : ''),
-      isHit: isHit || Boolean(prev && prev.isHit)
-    });
   }
 
   function getEnemyAt(st, x, y) {
@@ -1045,9 +1081,7 @@
       if (nx === st.x && ny === st.y) return;
       if (getEnemyAt(st, nx, ny)) return;
       const key = `${nx},${ny}`;
-      if (!targets.has(key)) {
-        targets.set(key, { x: nx, y: ny, mode });
-      }
+      if (!targets.has(key)) targets.set(key, { x: nx, y: ny, mode });
     };
 
     for (let dy = -1; dy <= 1; dy++) {
@@ -1079,9 +1113,7 @@
         [2, 1], [2, -1], [-2, 1], [-2, -1],
         [1, 2], [1, -2], [-1, 2], [-1, -2]
       ];
-      for (const [dx, dy] of jumps) {
-        addTarget(st.x + dx, st.y + dy, 'knight');
-      }
+      for (const [dx, dy] of jumps) addTarget(st.x + dx, st.y + dy, 'knight');
     }
 
     return Array.from(targets.values());
@@ -1103,18 +1135,13 @@
       }
     };
 
-    // 폰: 방패 강타 (기본 4방향 1칸, 철벽 진화 시 8방향 1칸)
     if (st.attacks.pawnShield > 0) {
       const list = st.classPerks.pawnWideBash ? all8 : dirs4;
       for (const [dx, dy] of list) addCell(originX + dx, originY + dy);
     }
-
-    // 킹: 왕의 단검 (인접 4방향 1칸)
     if (st.attacks.kingBlade > 0) {
       for (const [dx, dy] of dirs4) addCell(originX + dx, originY + dy);
     }
-
-    // 룩: 기병창 관통 직선 (상하좌우 4칸, 진화 시 5칸)
     if (st.attacks.rookLance > 0) {
       const range = st.classPerks.rookShieldOnHit ? 5 : 4;
       for (const [dx, dy] of dirs4) {
@@ -1126,7 +1153,6 @@
         }
       }
     }
-
     if (st.attacks.rook > 0) {
       for (const [dx, dy] of dirs4) {
         for (let r = 1; r <= 3; r++) {
@@ -1137,7 +1163,6 @@
         }
       }
     }
-
     if (st.attacks.bishop > 0) {
       const bRange = st.charId === 'bishop' ? 4 : 3;
       for (const [dx, dy] of diag4) {
@@ -1149,14 +1174,12 @@
         }
       }
     }
-
     if (st.attacks.knight > 0) {
       for (const [dx, dy] of knight8) addCell(originX + dx, originY + dy);
       if (st.classPerks.knightSweep) {
         for (const [dx, dy] of dirs4) addCell(originX + dx, originY + dy);
       }
     }
-
     if (st.attacks.queen > 0 && (nextSec % 2 === 0 || st.classPerks.queenEveryTurn)) {
       const qRange = st.classPerks.queenEveryTurn ? 3 : 2;
       for (const [dx, dy] of all8) {
@@ -1168,15 +1191,12 @@
         }
       }
     }
-
     if (st.attacks.retEcho > 0 && echoPos) {
       for (const [dx, dy] of dirs4) addCell(echoPos.x + dx, echoPos.y + dy);
     }
-
     if (st.attacks.retWave > 0 && nextSec % 3 === 0) {
       for (const [dx, dy] of all8) addCell(originX + dx, originY + dy);
     }
-
     return preview;
   }
 
@@ -1185,7 +1205,9 @@
     for (let i = 0; i < BOARD_SIZE; i++) {
       edges.push([i, 0], [i, BOARD_SIZE - 1], [0, i], [BOARD_SIZE - 1, i]);
     }
-    const freeEdges = edges.filter(([ex, ey]) => !(ex === st.x && ey === st.y) && !getEnemyAt(st, ex, ey));
+    const freeEdges = edges.filter(
+      ([ex, ey]) => !(ex === st.x && ey === st.y) && !getEnemyAt(st, ex, ey)
+    );
     if (freeEdges.length === 0) return null;
     const [x, y] = freeEdges[Math.floor(Math.random() * freeEdges.length)];
 
@@ -1236,7 +1258,6 @@
         return card.ownerClass === st.charId;
       }
       if (card.kind === 'borrow') {
-        // 자기 자신의 기물 차용 카드는 중복 제외
         return card.fromClass !== st.charId;
       }
       return true;
@@ -1258,9 +1279,7 @@
     const atkBonus = st.charId === 'rook' || st.charId === 'queen' ? 3 : 2;
     st.baseMaxHp += hpBonus * levelsCount;
     st.baseAtk += atkBonus * levelsCount;
-    if (st.level % 3 === 0 && st.charId !== 'king') {
-      st.baseArmor += 1;
-    }
+    if (st.level % 3 === 0 && st.charId !== 'king') st.baseArmor += 1;
     const maxHp = getMaxHp(st);
     st.hp = Math.min(maxHp, st.hp + 10 * levelsCount);
   }
@@ -1273,9 +1292,7 @@
       }
       st.level += 1;
       applyLevelUpStatGrowth(st, 1);
-      if (CHOICE_LEVELS.has(st.level)) {
-        st.choiceQueue.push(st.level);
-      }
+      if (CHOICE_LEVELS.has(st.level)) st.choiceQueue.push(st.level);
     }
   }
 
@@ -1297,13 +1314,21 @@
     return MAX_LEVEL;
   }
 
-  function damageEnemy(st, enemy, rawDmg, color = '#ff2a6d', label = '') {
+  function damageEnemy(st, enemy, rawDmg, opts = {}) {
     if (!enemy || enemy.hp <= 0) return;
     const isCrit = Math.random() < st.critChance;
     const dmg = Math.max(1, Math.round(rawDmg * (isCrit ? st.multCritDmg : 1)));
     enemy.hp -= dmg;
     st.shakeBoard = true;
-    markFx(st, enemy.x, enemy.y, isCrit ? '#ffe600' : color, label || (isCrit ? `${dmg}!` : `-${dmg}`), true);
+
+    markFx(st, enemy.x, enemy.y, {
+      color: isCrit ? '#ffe600' : opts.color || '#ff2a6d',
+      text: opts.label || (isCrit ? `CRIT ${dmg}!` : `-${dmg}`),
+      isHit: true,
+      fxKind: opts.fxKind,
+      angle: opts.angle,
+      isCrit
+    });
 
     if (enemy.hp <= 0) {
       enemy.hp = 0;
@@ -1325,21 +1350,37 @@
       const absorbed = Math.min(st.shield, dmg);
       st.shield -= absorbed;
       dmg -= absorbed;
-      markFx(st, st.x, st.y, '#05d9e8', `-${absorbed}`, true);
+      // 방어막 흡수 시각 이펙트
+      markFx(st, st.x, st.y, {
+        color: '#05d9e8',
+        text: `SHD -${absorbed}`,
+        isHit: true,
+        defKind: 'shieldBlock'
+      });
     }
 
     if (dmg > 0) {
       st.hp = Math.max(0, st.hp - dmg);
       st.shakeBoard = true;
-      markFx(st, st.x, st.y, '#ff4757', `-${dmg}`, true);
+      markFx(st, st.x, st.y, {
+        color: '#ff4757',
+        text: `-${dmg}`,
+        isHit: true
+      });
       pushLog(st, `${st.sec}s · HIT -${dmg}`);
     }
 
+    // 가시 반사 방어 이펙트
     if (st.defenses.thorn > 0 && fromEnemy && fromEnemy.hp > 0) {
       const thornDmg = Math.max(4, Math.round(getAtk(st) * 0.45 * st.defenses.thorn));
-      damageEnemy(st, fromEnemy, thornDmg, '#a29bfe', `반사${thornDmg}`);
+      damageEnemy(st, fromEnemy, thornDmg, {
+        color: '#a29bfe',
+        label: `반사 ${thornDmg}`,
+        fxKind: 'thornSpike'
+      });
     }
 
+    // 3초 전 귀환 발동 시 회귀 소용돌이 이펙트
     if (st.hp <= 0 && st.defenses.return3s > 0 && st.returnCooldown <= 0) {
       const snapIdx = Math.max(0, st.history.length - 1 - 3);
       const snap = st.history[snapIdx] || st.history[0];
@@ -1349,7 +1390,12 @@
       st.hp = Math.min(getMaxHp(st), restoreHp);
       st.shield = Math.max(st.shield, snap.shield || 0);
       st.returnCooldown = Math.max(4, 9 - st.defenses.return3s);
-      markFx(st, st.x, st.y, '#39ff14', `RET ${snap.sec}s`, true);
+      markFx(st, st.x, st.y, {
+        color: '#39ff14',
+        text: `RET ${snap.sec}s!`,
+        isHit: true,
+        defKind: 'returnVortex'
+      });
       pushLog(st, `${st.sec}s · RET → ${snap.sec}s`);
       return;
     }
@@ -1362,7 +1408,7 @@
   }
 
   function tryPushEnemy(st, enemy, dx, dy) {
-    if (!enemy || enemy.hp <= 0) return;
+    if (!enemy || enemy.hp <= 0) return false;
     const px = enemy.x + Math.sign(dx);
     const py = enemy.y + Math.sign(dy);
     if (
@@ -1375,7 +1421,9 @@
     ) {
       enemy.x = px;
       enemy.y = py;
+      return true;
     }
+    return false;
   }
 
   function runAttacksForTurn(st, playTone) {
@@ -1388,7 +1436,7 @@
       [1, 2], [1, -2], [-1, 2], [-1, -2]
     ];
 
-    // 1. 폰: 근접 방패 강타 (적 1칸 밀쳐내기)
+    // 1. 폰: 중장 방패 강타 (방패 돌출 + 넉백 충격파)
     if (st.attacks.pawnShield > 0) {
       const dmg = Math.round(baseAtk * (1.2 + (st.attacks.pawnShield - 1) * 0.35));
       const swingDirs = st.classPerks.pawnWideBash ? all8 : dirs4;
@@ -1396,69 +1444,100 @@
         const tx = st.x + dx;
         const ty = st.y + dy;
         if (tx < 0 || ty < 0 || tx >= BOARD_SIZE || ty >= BOARD_SIZE) continue;
-        markFx(st, tx, ty, '#74b9ff');
+        const angle = dirToAngle(dx, dy);
+        markFx(st, tx, ty, { color: 'rgba(9,132,227,0.34)', fxKind: 'shieldBash', angle });
         const hit = getEnemyAt(st, tx, ty);
         if (hit) {
-          damageEnemy(st, hit, dmg, '#0984e3');
-          tryPushEnemy(st, hit, dx, dy);
+          damageEnemy(st, hit, dmg, {
+            color: '#0984e3',
+            fxKind: 'shieldBash',
+            angle
+          });
+          if (tryPushEnemy(st, hit, dx, dy)) {
+            markFx(st, hit.x, hit.y, {
+              color: 'rgba(116,185,255,0.45)',
+              text: '밀침!',
+              fxKind: 'knightShock'
+            });
+          }
         }
       }
     }
 
-    // 2. 킹: 왕의 단검 (인접 4방향 1칸 기본 베기)
+    // 2. 킹: 왕의 단검 (청록 교차 검격 이펙트)
     if (st.attacks.kingBlade > 0) {
       const dmg = Math.round(baseAtk * 0.95);
       for (const [dx, dy] of dirs4) {
         const tx = st.x + dx;
         const ty = st.y + dy;
         if (tx < 0 || ty < 0 || tx >= BOARD_SIZE || ty >= BOARD_SIZE) continue;
-        markFx(st, tx, ty, '#00f5d4');
+        markFx(st, tx, ty, { color: 'rgba(0,245,212,0.32)', fxKind: 'kingSlash' });
         const hit = getEnemyAt(st, tx, ty);
-        if (hit) damageEnemy(st, hit, dmg, '#00f5d4');
+        if (hit) {
+          damageEnemy(st, hit, dmg, { color: '#00f5d4', fxKind: 'kingSlash' });
+        }
       }
     }
 
-    // 3. 룩(말 탄 창기병): 기병창 관통 직선 돌격
+    // 3. 룩(말 탄 창기병): 기병창 관통 직선 빔 + 관통 적중 이펙트
     if (st.attacks.rookLance > 0) {
       const baseLanceDmg = Math.round(baseAtk * (1.05 + (st.attacks.rookLance - 1) * 0.35));
       const range = st.classPerks.rookShieldOnHit ? 5 : 4;
       for (const [dx, dy] of dirs4) {
+        const angle = dirToAngle(dx, dy);
         let pierceCount = 0;
         for (let r = 1; r <= range; r++) {
           const tx = st.x + dx * r;
           const ty = st.y + dy * r;
           if (tx < 0 || ty < 0 || tx >= BOARD_SIZE || ty >= BOARD_SIZE) break;
-          markFx(st, tx, ty, '#05d9e8');
+          markFx(st, tx, ty, {
+            color: 'rgba(5,217,232,0.3)',
+            fxKind: 'lanceBeam',
+            angle
+          });
           const hit = getEnemyAt(st, tx, ty);
           if (hit) {
             pierceCount += 1;
             const pierceMult = 1 + (pierceCount - 1) * 0.25;
-            damageEnemy(
-              st,
-              hit,
-              Math.round(baseLanceDmg * pierceMult),
-              '#05d9e8',
-              pierceCount > 1 ? `관통!` : ''
-            );
+            damageEnemy(st, hit, Math.round(baseLanceDmg * pierceMult), {
+              color: '#05d9e8',
+              label: pierceCount > 1 ? `관통 ${pierceCount}!` : '',
+              fxKind: 'lanceBeam',
+              angle
+            });
             if (st.classPerks.rookShieldOnHit) {
               st.shield += 5;
+              markFx(st, st.x, st.y, {
+                color: '#05d9e8',
+                text: 'SHD +5',
+                defKind: 'aegisDome'
+              });
             }
           }
         }
       }
 
-      // 기마 랜스 돌격 진화: 이동 방향으로 추가 5칸 관통 돌격
       if (st.classPerks.rookCharge && st.lastMoveDir) {
         const [cdx, cdy] = st.lastMoveDir;
         if (cdx !== 0 || cdy !== 0) {
+          const angle = dirToAngle(cdx, cdy);
           for (let r = 1; r <= 5; r++) {
             const tx = st.x + cdx * r;
             const ty = st.y + cdy * r;
             if (tx < 0 || ty < 0 || tx >= BOARD_SIZE || ty >= BOARD_SIZE) break;
-            markFx(st, tx, ty, '#ffe600');
+            markFx(st, tx, ty, {
+              color: 'rgba(255,230,0,0.42)',
+              fxKind: 'lanceBeam',
+              angle
+            });
             const hit = getEnemyAt(st, tx, ty);
             if (hit) {
-              damageEnemy(st, hit, Math.round(baseLanceDmg * 0.8), '#ffe600', '돌격!');
+              damageEnemy(st, hit, Math.round(baseLanceDmg * 0.8), {
+                color: '#ffe600',
+                label: '랜스돌격!',
+                fxKind: 'lanceBeam',
+                angle
+              });
             }
           }
         }
@@ -1469,18 +1548,29 @@
     if (st.attacks.rook > 0) {
       const dmg = Math.round(baseAtk * (0.85 + (st.attacks.rook - 1) * 0.35));
       for (const [dx, dy] of dirs4) {
+        const angle = dirToAngle(dx, dy);
         for (let r = 1; r <= 3; r++) {
           const tx = st.x + dx * r;
           const ty = st.y + dy * r;
           if (tx < 0 || ty < 0 || tx >= BOARD_SIZE || ty >= BOARD_SIZE) break;
-          markFx(st, tx, ty, '#ff2a6d');
+          markFx(st, tx, ty, {
+            color: 'rgba(255,42,109,0.34)',
+            fxKind: 'lanceBeam',
+            angle
+          });
           const hit = getEnemyAt(st, tx, ty);
-          if (hit) damageEnemy(st, hit, dmg, '#ff2a6d');
+          if (hit) {
+            damageEnemy(st, hit, dmg, {
+              color: '#ff2a6d',
+              fxKind: 'lanceBeam',
+              angle
+            });
+          }
         }
       }
     }
 
-    // 5. 비숍: 대각선 프리즘 광선 (+ 굴절 진화)
+    // 5. 비숍: 대각 프리즘 광선 & 연쇄 굴절 이펙트
     if (st.attacks.bishop > 0) {
       const dmg = Math.round(baseAtk * (0.95 + (st.attacks.bishop - 1) * 0.35));
       const bRange = st.charId === 'bishop' ? 4 : 3;
@@ -1489,15 +1579,25 @@
           const tx = st.x + dx * r;
           const ty = st.y + dy * r;
           if (tx < 0 || ty < 0 || tx >= BOARD_SIZE || ty >= BOARD_SIZE) break;
-          markFx(st, tx, ty, '#a29bfe');
+          markFx(st, tx, ty, {
+            color: 'rgba(162,155,254,0.35)',
+            fxKind: 'prismBeam'
+          });
           const hit = getEnemyAt(st, tx, ty);
           if (hit) {
-            damageEnemy(st, hit, Math.round(dmg * (1 + (r - 1) * 0.12)), '#a29bfe');
+            damageEnemy(st, hit, Math.round(dmg * (1 + (r - 1) * 0.12)), {
+              color: '#a29bfe',
+              fxKind: 'prismBeam'
+            });
             if (st.classPerks.bishopRefract) {
               for (const [rx, ry] of dirs4) {
                 const sub = getEnemyAt(st, tx + rx, ty + ry);
                 if (sub && sub !== hit) {
-                  damageEnemy(st, sub, Math.round(dmg * 0.55), '#a29bfe', '굴절');
+                  damageEnemy(st, sub, Math.round(dmg * 0.55), {
+                    color: '#a29bfe',
+                    label: '굴절!',
+                    fxKind: 'prismBeam'
+                  });
                 }
               }
             }
@@ -1506,30 +1606,46 @@
       }
     }
 
-    // 6. 나이트: L자 충격파 (+ 유린 진화)
+    // 6. 나이트: L자 도약 낙하 충격파
     if (st.attacks.knight > 0) {
       const dmg = Math.round(baseAtk * (1.1 + (st.attacks.knight - 1) * 0.4));
       for (const [dx, dy] of knight8) {
         const tx = st.x + dx;
         const ty = st.y + dy;
         if (tx < 0 || ty < 0 || tx >= BOARD_SIZE || ty >= BOARD_SIZE) continue;
-        markFx(st, tx, ty, '#ff9f43');
+        markFx(st, tx, ty, {
+          color: 'rgba(255,159,67,0.34)',
+          fxKind: 'knightShock'
+        });
         const hit = getEnemyAt(st, tx, ty);
-        if (hit) damageEnemy(st, hit, dmg, '#ff9f43');
+        if (hit) {
+          damageEnemy(st, hit, dmg, {
+            color: '#ff9f43',
+            fxKind: 'knightShock'
+          });
+        }
       }
       if (st.classPerks.knightSweep) {
         for (const [dx, dy] of dirs4) {
           const tx = st.x + dx;
           const ty = st.y + dy;
           if (tx < 0 || ty < 0 || tx >= BOARD_SIZE || ty >= BOARD_SIZE) continue;
-          markFx(st, tx, ty, '#ff9f43');
+          markFx(st, tx, ty, {
+            color: 'rgba(255,159,67,0.34)',
+            fxKind: 'kingSlash'
+          });
           const hit = getEnemyAt(st, tx, ty);
-          if (hit) damageEnemy(st, hit, Math.round(dmg * 0.7), '#ff9f43');
+          if (hit) {
+            damageEnemy(st, hit, Math.round(dmg * 0.7), {
+              color: '#ff9f43',
+              fxKind: 'kingSlash'
+            });
+          }
         }
       }
     }
 
-    // 7. 퀸: 전방위 왕관 파동
+    // 7. 퀸: 전방위 왕관 파동 이펙트
     if (st.attacks.queen > 0 && (st.sec % 2 === 0 || st.classPerks.queenEveryTurn)) {
       const dmg = Math.round(baseAtk * (1.15 + (st.attacks.queen - 1) * 0.4));
       const qRange = st.classPerks.queenEveryTurn ? 3 : 2;
@@ -1538,48 +1654,73 @@
           const tx = st.x + dx * r;
           const ty = st.y + dy * r;
           if (tx < 0 || ty < 0 || tx >= BOARD_SIZE || ty >= BOARD_SIZE) break;
-          markFx(st, tx, ty, '#ffe600');
+          markFx(st, tx, ty, {
+            color: 'rgba(255,230,0,0.36)',
+            fxKind: 'queenWave'
+          });
           const hit = getEnemyAt(st, tx, ty);
-          if (hit) damageEnemy(st, hit, dmg, '#ffe600');
+          if (hit) {
+            damageEnemy(st, hit, dmg, {
+              color: '#ffe600',
+              fxKind: 'queenWave'
+            });
+          }
         }
       }
     }
 
-    // 8. RET 잔상 공명
+    // 8. RET 잔상 공명 파동
     if (st.attacks.retEcho > 0) {
       const echoSnap = st.history[Math.max(0, st.history.length - 1 - 2)];
       if (echoSnap) {
         const echoDmg = Math.round(baseAtk * st.multRet * (0.9 + (st.attacks.retEcho - 1) * 0.35));
-        markFx(st, echoSnap.x, echoSnap.y, '#00f5d4', 'RET');
+        markFx(st, echoSnap.x, echoSnap.y, {
+          color: 'rgba(0,245,212,0.38)',
+          text: 'RET',
+          fxKind: 'retPulse'
+        });
         for (const [dx, dy] of dirs4) {
           const tx = echoSnap.x + dx;
           const ty = echoSnap.y + dy;
-          markFx(st, tx, ty, '#00f5d4');
+          markFx(st, tx, ty, {
+            color: 'rgba(0,245,212,0.32)',
+            fxKind: 'retPulse'
+          });
           const hit = getEnemyAt(st, tx, ty);
-          if (hit) damageEnemy(st, hit, echoDmg, '#00f5d4');
+          if (hit) {
+            damageEnemy(st, hit, echoDmg, {
+              color: '#00f5d4',
+              fxKind: 'retPulse'
+            });
+          }
         }
       }
     }
 
-    // 9. RET 역행 펄스
+    // 9. RET 역행 펄스 파동
     if (st.attacks.retWave > 0 && st.sec % 3 === 0) {
       const waveDmg = Math.round(baseAtk * st.multRet * (1.05 + (st.attacks.retWave - 1) * 0.4));
       for (const [dx, dy] of all8) {
         const tx = st.x + dx;
         const ty = st.y + dy;
-        markFx(st, tx, ty, '#39ff14');
+        markFx(st, tx, ty, {
+          color: 'rgba(57,255,20,0.36)',
+          fxKind: 'retPulse'
+        });
         const hit = getEnemyAt(st, tx, ty);
         if (hit) {
-          damageEnemy(st, hit, waveDmg, '#39ff14', 'RET!');
+          damageEnemy(st, hit, waveDmg, {
+            color: '#39ff14',
+            label: 'RET!',
+            fxKind: 'retPulse'
+          });
           tryPushEnemy(st, hit, dx, dy);
         }
       }
     }
 
     st.enemies = st.enemies.filter(e => e.hp > 0);
-    if (typeof playTone === 'function') {
-      playTone('click');
-    }
+    if (typeof playTone === 'function') playTone('click');
   }
 
   function stepEnemiesOneSec(st) {
@@ -1683,7 +1824,6 @@
       return id;
     };
 
-    // DOM 전체 재생성 없이 호버 공격 예고선만 즉시 갱신 (클릭 유실 방지)
     function updateHoverPreviewDOM(hoverPos) {
       const cellEls = stage.querySelectorAll('[data-cx][data-cy]');
       if (!cellEls.length) return;
@@ -1813,9 +1953,7 @@
 
       const earnedPt = Math.max(10, Math.floor(computeScore(state) / 60));
       const res = wallet.earn(earnedPt, `SEC-RET [${state.charName}] 전투 보상`);
-      if (res && res.ok) {
-        state.pointAwardedForRun = earnedPt;
-      }
+      if (res && res.ok) state.pointAwardedForRun = earnedPt;
       submitScoreNow();
     }
 
@@ -1824,9 +1962,7 @@
         if (n <= 0) return;
         const prevChoiceQueue = state.choiceQueue.slice();
         triggerLevelUp(state, n);
-        if (!allowChoiceTrigger) {
-          state.choiceQueue = prevChoiceQueue;
-        }
+        if (!allowChoiceTrigger) state.choiceQueue = prevChoiceQueue;
       },
       jumpToNextChoiceLevel() {
         const targetLv = getNextChoiceLevelAfter(state.level);
@@ -1869,11 +2005,15 @@
       });
       if (state.history.length > 8) state.history.shift();
 
-      // 버그 수정: st.shield -> state.shield
+      // 에기스 실드 충전 방어 이펙트
       if (state.defenses.aegis > 0 && state.sec % 4 === 0) {
         const gain = getShieldGain(state);
-        state.shield = Math.max(state.shield, gain);
-        markFx(state, state.x, state.y, '#05d9e8', `+${gain}`);
+        state.shield = Math.max(st.shield || 0, gain);
+        markFx(state, state.x, state.y, {
+          color: '#05d9e8',
+          text: `SHD +${gain}`,
+          defKind: 'aegisDome'
+        });
       }
 
       playTone('click');
@@ -1981,6 +2121,63 @@
     }
 
     // ------------------------------------------------------------
+    // 셀별 스킬 & 방어 이펙트 HTML 생성기
+    // ------------------------------------------------------------
+    function buildCellFxHtml(fx) {
+      if (!fx) return '';
+
+      const fxAnimMap = {
+        lanceBeam: 'sec-fx-lance',
+        shieldBash: 'sec-fx-bash',
+        knightShock: 'sec-fx-ripple',
+        prismBeam: 'sec-fx-ripple',
+        queenWave: 'sec-fx-ripple',
+        kingSlash: 'sec-fx-slash',
+        retPulse: 'sec-fx-ripple',
+        thornSpike: 'sec-fx-slash'
+      };
+
+      const fxSvg = fx.fxKind && spriteBank.fx[fx.fxKind] ? spriteBank.fx[fx.fxKind] : '';
+      const fxAnimClass = fxAnimMap[fx.fxKind] || 'sec-fx-ripple';
+      const rotateStyle = fx.angle ? `transform:rotate(${fx.angle}deg);` : '';
+
+      const defSvg = fx.defKind && spriteBank.fx[fx.defKind] ? spriteBank.fx[fx.defKind] : '';
+      const defAnimClass = fx.defKind === 'returnVortex' ? 'sec-fx-vortex' : 'sec-fx-defense';
+
+      const critSvg = fx.isCrit && spriteBank.fx.critSpark ? spriteBank.fx.critSpark : '';
+
+      return `
+        <div style="position:absolute;inset:0;z-index:4;background:${fx.color};opacity:0.42;pointer-events:none;"></div>
+        ${
+          fxSvg
+            ? `<div class="sec-fx-overlay ${fxAnimClass}" style="z-index:5;${rotateStyle}">${fxSvg}</div>`
+            : ''
+        }
+        ${
+          defSvg
+            ? `<div class="sec-fx-overlay ${defAnimClass}" style="z-index:6;">${defSvg}</div>`
+            : ''
+        }
+        ${
+          critSvg
+            ? `<div class="sec-fx-overlay sec-fx-crit" style="z-index:7;">${critSvg}</div>`
+            : ''
+        }
+        ${
+          fx.text
+            ? `<span class="sec-dmg-pop" style="position:absolute;top:1px;right:2px;z-index:8;font-size:0.58rem;font-weight:900;color:${
+                fx.isCrit ? '#b30000' : '#111'
+              };background:${
+                fx.defKind ? '#a8fffa' : '#ffe600'
+              };padding:0 3px;border:1px solid #111;font-family:Consolas,monospace;pointer-events:none;white-space:nowrap;">${safeEsc(
+                fx.text
+              )}</span>`
+            : ''
+        }
+      `;
+    }
+
+    // ------------------------------------------------------------
     // UI 서브 패널 렌더러
     // ------------------------------------------------------------
     function renderClassShopPanel() {
@@ -2007,10 +2204,7 @@
               .map(cls => {
                 const isUnlocked = unlockedChars.includes(cls.id);
                 const isSelected = state.charId === cls.id;
-                const heroIcon = wrapSprite(
-                  spriteBank.hero[cls.id] || spriteBank.hero.idle,
-                  22
-                );
+                const heroIcon = wrapSprite(spriteBank.hero[cls.id] || spriteBank.hero.idle, 22);
                 return `
                   <div style="background:${
                     isSelected ? '#fff9db' : '#ffffff'
@@ -2135,7 +2329,8 @@
         );
       if (st.defenses.chronoSlow > 0)
         chips.push(`<span class="tag-mini">SLOW×${st.defenses.chronoSlow}</span>`);
-      if (st.defenses.aegis > 0) chips.push(`<span class="tag-mini">SHD:${st.shield}</span>`);
+      if (st.defenses.aegis > 0 || st.shield > 0)
+        chips.push(`<span class="tag-mini">SHD:${st.shield}</span>`);
       if (st.defenses.thorn > 0)
         chips.push(`<span class="tag-mini">THN×${st.defenses.thorn}</span>`);
       if (st.moveModes.knight > 0)
@@ -2232,9 +2427,7 @@
 
       const clockIcon = wrapSprite(spriteBank.abilities.clockSec, 16);
       const activeHeroSprite =
-        spriteBank.hero[state.charId] ||
-        spriteBank.hero[busyTurn ? 'move' : 'idle'] ||
-        '';
+        spriteBank.hero[state.charId] || spriteBank.hero[busyTurn ? 'move' : 'idle'] || '';
       const heroSvg = activeHeroSprite
         ? wrapSprite(activeHeroSprite, 25)
         : `<span style="font-weight:900;">${safeEsc(state.charName[0] || 'R')}</span>`;
@@ -2320,14 +2513,14 @@
             inner += `<span style="position:absolute;bottom:2px;left:2px;font-size:0.5rem;font-weight:900;background:#111;color:#39ff14;padding:0 2px;font-family:Consolas,monospace;pointer-events:none;">-3s</span>`;
           }
           if (enemy) {
-            const eSvg = wrapSprite(
-              spriteBank.enemies[enemy.type] || spriteBank.enemies.pawn,
-              21
-            );
+            const eSvg = wrapSprite(spriteBank.enemies[enemy.type] || spriteBank.enemies.pawn, 21);
             const eHpPct = Math.max(
               8,
               Math.min(100, Math.round((enemy.hp / Math.max(1, enemy.maxHp)) * 100))
             );
+            if (state.defenses.chronoSlow > 0) {
+              inner += `<div class="sec-slow-aura"></div>`;
+            }
             inner += `
               <div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;line-height:1;width:100%;pointer-events:none;">
                 ${eSvg}
@@ -2339,6 +2532,9 @@
             `;
           }
           if (isHero) {
+            if (state.shield > 0) {
+              inner += `<div class="sec-shield-aura"></div>`;
+            }
             inner += `
               <div class="${busyTurn ? '' : 'sec-hero-idle'}" style="position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;line-height:1;pointer-events:none;">
                 ${heroSvg}
@@ -2349,25 +2545,12 @@
             `;
           } else if (moveMode && !enemy) {
             const dotColor =
-              moveMode === 'knight'
-                ? '#e67e22'
-                : moveMode === 'dash'
-                ? '#0984e3'
-                : '#008000';
+              moveMode === 'knight' ? '#e67e22' : moveMode === 'dash' ? '#0984e3' : '#008000';
             inner += `<span style="width:8px;height:8px;border:1.5px solid #111;background:${dotColor};pointer-events:none;"></span>`;
           }
 
           if (fx) {
-            inner += `
-              <div class="sec-beam-fx" style="position:absolute;inset:0;z-index:4;background:${fx.color};pointer-events:none;"></div>
-              ${
-                fx.text
-                  ? `<span class="sec-dmg-pop" style="position:absolute;top:1px;right:2px;z-index:5;font-size:0.6rem;font-weight:900;color:#111;background:#ffe600;padding:0 2px;border:1px solid #111;font-family:Consolas,monospace;pointer-events:none;">${safeEsc(
-                      fx.text
-                    )}</span>`
-                  : ''
-              }
-            `;
+            inner += buildCellFxHtml(fx);
           }
 
           cellsHtml.push(`
@@ -2402,7 +2585,9 @@
               <span class="tag-mini">${computeScore(state)}PTS</span>
             </div>
             <div style="display:flex;gap:4px;flex-wrap:wrap;">
-              <button type="button" class="btn95 sm ${shopExpanded ? 'yellow' : 'sky'}" id="secret-toggle-shop-btn">
+              <button type="button" class="btn95 sm ${
+                shopExpanded ? 'yellow' : 'sky'
+              }" id="secret-toggle-shop-btn">
                 병과/상점
               </button>
               <button type="button" class="btn95 sm" id="secret-reset-top">RESET</button>
@@ -2433,7 +2618,9 @@
           </div>
 
           <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,165px);gap:8px;align-items:start;">
-            <div class="${state.shakeBoard ? 'sec-board-shake' : ''}" style="display:grid;grid-template-columns:repeat(${BOARD_SIZE},minmax(0,1fr));border:3px solid #111;background:#111;max-width:390px;width:100%;box-shadow:4px 4px 0 rgba(0,0,0,0.35);">
+            <div class="${
+              state.shakeBoard ? 'sec-board-shake' : ''
+            }" style="display:grid;grid-template-columns:repeat(${BOARD_SIZE},minmax(0,1fr));border:3px solid #111;background:#111;max-width:390px;width:100%;box-shadow:4px 4px 0 rgba(0,0,0,0.35);">
               ${cellsHtml.join('')}
             </div>
 
@@ -2461,7 +2648,6 @@
         </div>
       `;
 
-      // 상점 토글 & 캐릭터 구매/선택 버튼
       stage.querySelector('#secret-toggle-shop-btn')?.addEventListener('click', () => {
         shopExpanded = !shopExpanded;
         playTone('click');
@@ -2480,7 +2666,6 @@
         });
       });
 
-      // 이동 타일: 호버는 DOM 클래스만 변경하고 클릭은 즉시 처리
       stage.querySelectorAll('[data-mx][data-my]').forEach(btn => {
         const mx = Number(btn.dataset.mx);
         const my = Number(btn.dataset.my);
@@ -2539,7 +2724,6 @@
         window.openSecRetWindow();
         return;
       } catch {
-        // fallback below
       } finally {
         window.__openingSecRetFromModule = false;
       }
@@ -2576,7 +2760,6 @@
         } catch {}
       }
 
-      // 호스트 창 닫기 핸들러 부재 시 안전 폴백
       winEl.querySelector('.win-ctrl-btn.close')?.addEventListener('click', () => {
         if (typeof closeWindow === 'function') {
           try {
@@ -2725,10 +2908,7 @@
         if (m.type !== 'childList' || !m.addedNodes.length) continue;
         for (const node of m.addedNodes) {
           if (!(node instanceof Element)) continue;
-          if (
-            node.id === SECRET_DESKTOP_BTN_ID ||
-            node.closest(`#${SECRET_DESKTOP_BTN_ID}`)
-          )
+          if (node.id === SECRET_DESKTOP_BTN_ID || node.closest(`#${SECRET_DESKTOP_BTN_ID}`))
             continue;
           if (
             node.matches?.(
