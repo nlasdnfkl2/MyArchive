@@ -4,7 +4,7 @@
 
 (function () {
   window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-  window.__MOD_VERSIONS.shellBuilder = 'v2026.12.08-responsive-viewport-shell';
+  window.__MOD_VERSIONS.shellBuilder = 'v2026.12.09-unified-points-shell';
 
   const SHELL_VIEWPORT_STYLE_ID = 'myarchive95-shell-viewport-style';
 
@@ -132,7 +132,7 @@
       <div id="bios-log-lines" class="bios-log-area"></div>
       <div id="bios-cmos-easter" class="bios-cmos-box" style="display:none;">
         <div style="color:#ffff55; font-weight:900; margin-bottom:4px;">[CMOS SETUP UTILITY]</div>
-        <div>- Primary Master : Central Archive Multi-User DB (Archive / Users / Feed)</div>
+        <div>- Primary Master : Central Archive Multi-User DB (Archive / Users / Feed / Points)</div>
         <div>- Public Terminal : '공용' (No PIN) / SYSOP Admin: '문태양' (PIN: 1234)</div>
       </div>
       <div class="bios-footer-bar">
@@ -176,7 +176,7 @@
             <span>등록 이용자 접속</span>
           </button>
           <button type="button" id="tab-win95-signup" class="win95-logon-tab" role="tab" aria-selected="false">
-            <span>신규 이용자 가입 (4자리 암호)</span>
+            <span>신규 이용자 가입 (10,000 pt)</span>
           </button>
         </div>
 
@@ -273,7 +273,7 @@
                   <rect x="9" y="8" width="4" height="3" fill="#fff"/>
                   <rect x="9" y="12" width="4" height="2" fill="#c0c0c0"/>
                 </svg>
-                <p>신규 개인 계정을 개설하면 나만의 서재 보관함과 전체 공개 자료실을 모두 이용할 수 있습니다.</p>
+                <p>신규 개인 계정을 개설하면 나만의 서재 보관함과 전체 공개 자료실을 모두 이용할 수 있으며, <strong>가입 축하 10,000 pt</strong>가 즉시 지급됩니다.</p>
               </div>
 
               <div class="win95-logon-grid">
@@ -379,6 +379,14 @@
 
     <div class="menu-bar-right" style="display:flex;align-items:center;gap:6px;">
       <button type="button" id="active-user-badge" class="status-pill" style="background:var(--brutal-yellow);color:#111;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;" title="클릭하여 계정 설정 열기"><svg class="pixel-svg-14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#000000" d="M3 1h3v1h1v2h2V2h1V1h3v1h1v3h-1v1h1v5h-1v2h1v2h-3v-1H5v1H2v-2h1v-2H2V6h1V5H2V2h1V1z"/><path fill="#008000" d="M3 2h3v3h4V2h3v3h-1v1h1v5h-1v2H4v-2H3V6h1V5H3V2z"/><path fill="#00ff00" d="M4 5h2v2H4V5zm6 0h2v2h-2V5zM5 10h6v2H5v-2z"/><path fill="#ffffff" d="M4 2h2v2H4V2zm6 0h2v2h-2V2z"/><path fill="#000000" d="M5 3h1v1H5V3zm6 0h1v1h-1V3zM4 8h8v1H4V8zM3 7h1v1H3V7zm9 0h1v1h-1V7z"/></svg><span>문태양 (시삽)</span></button>
+      <button type="button" id="active-user-points" class="status-pill" style="background:#fef9c3;color:#111;border-color:#111;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-weight:900;" title="보유 가용 포인트 (클릭하여 STONKS95 모의투자 열기)">
+        <svg class="pixel-svg-14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="4" y="2" width="8" height="12" fill="#ffd83b" stroke="#111"/>
+          <rect x="7" y="4" width="2" height="8" fill="#111"/>
+          <rect x="6" y="5" width="4" height="2" fill="#111"/>
+        </svg>
+        <span id="active-user-points-text">10,000 pt</span>
+      </button>
       <span id="cache-status-badge" class="status-pill" style="background:#ecfdf5;color:#14532d;border-color:#16a34a;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;" title="실시간 동기화 상태"><span id="sync-status-icon" class="archive-sync-spin" style="color:#16a34a;font-weight:900;">↻</span><span id="sync-status-text">동기화 중</span></span>
     </div>
   </header>
@@ -415,7 +423,7 @@
         <span>정보바다 탐색기</span>
       </button>
 
-      <button type="button" class="desk-icon" id="icon-stonks" title="STONKS95.EXE 모의투자 앱">
+      <button type="button" class="desk-icon" id="icon-stonks" title="STONKS95.EXE 통합 포인트 모의투자 앱">
         <div class="desk-icon-box" style="background: #2ed573;">
           <svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="2" y="2" width="12" height="12" fill="#111"/><path fill="#ffd83b" d="M3 11l3-3 2 2 5-5v2l-5 5-2-2-3 3v-1z"/></svg>
         </div>
@@ -781,7 +789,7 @@
       <div class="win-titlebar draggable" style="background: #006400; color: #ffffff;">
         <div class="win-title-left">
           <span class="win-title-dot" style="background: #ffd83b;"></span>
-          <span>STONKS95.EXE — 이용자별 시드머니·매수/매도·포트폴리오·랭킹</span>
+          <span>STONKS95.EXE — 통합 포인트 모의투자 · 매수/매도 · 포트폴리오 · 실시간 랭킹</span>
         </div>
         <div class="win-controls">
           <button type="button" class="win-ctrl-btn" data-action="minimize" data-target="win-stonks">_</button>
@@ -877,6 +885,18 @@
   </footer>`;
   }
 
+  function updateShellPointsBadge(points) {
+    const num = Math.max(0, Math.round(Number(points) || 0));
+    const formatted = `${num.toLocaleString('ko-KR')} pt`;
+    const textEl = document.getElementById('active-user-points-text');
+    const btnEl = document.getElementById('active-user-points');
+    if (textEl) {
+      textEl.textContent = formatted;
+    } else if (btnEl) {
+      btnEl.textContent = formatted;
+    }
+  }
+
   function bindShellTriggers() {
     const bindOpen = (selector, fn) => {
       document.querySelectorAll(selector).forEach(el => {
@@ -889,7 +909,7 @@
       });
     };
 
-    bindOpen('#icon-stonks, #sm-stonks, #mnu-open-stonks', () => {
+    bindOpen('#icon-stonks, #sm-stonks, #mnu-open-stonks, #active-user-points', () => {
       if (window.Stonks95App?.open) window.Stonks95App.open();
       else if (typeof window.openWindow === 'function') window.openWindow('win-stonks');
     });
@@ -920,6 +940,7 @@
 
   window.buildArchiveShellHtml = buildArchiveShellHtml;
   window.mountArchiveShell = mountArchiveShell;
+  window.updateShellPointsBadge = updateShellPointsBadge;
 
   if (document.getElementById('app-root')) {
     mountArchiveShell();
