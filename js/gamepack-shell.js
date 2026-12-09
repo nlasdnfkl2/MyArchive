@@ -1,15 +1,23 @@
 // ============================================================
 // MY-ARCHIVE 95 OS — Retro Mini-Game Pack Shell (GAMEPACK95.EXE)
+// Unified Points Economy & 1995 PC-Comm / Win95 Terminal Edition
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.gamepack = typeof APP_BUILD_VERSION !== 'undefined'
-  ? APP_BUILD_VERSION
-  : 'v2026.12.07-gamepack-shell';
+window.__MOD_VERSIONS.gamepack = 'v2026.12.09-gamepack-unified-points';
 
 window.GamePackModules = window.GamePackModules || {};
 
 const GP_RESPONSIVE_STYLE_ID = 'myarchive95-gamepack-responsive-style';
+
+// 미니게임 종목별 기본 포인트 보상 기준 (하위 모듈 공용 참조)
+const GAMEPACK_POINT_REWARDS = {
+  SOLITAIRE_CLEAR: 120,
+  MINE_CLEAR: 80,
+  YUT_WIN: 100,
+  HILO_STREAK_UNIT: 15,
+  SECRET_STAGE_UNIT: 20
+};
 
 let activeGameTab = 'solitaire';
 let cleanupActiveGame = null;
@@ -74,6 +82,86 @@ const GAMEPACK_PIXEL_ICONS = {
     </svg>`
 };
 
+function getGamePackUser() {
+  if (typeof window.getCurrentUser === 'function') {
+    return window.getCurrentUser();
+  }
+  return window.currentOsUser || { username: '문태양', role: 'owner', points: 10000 };
+}
+
+function isGuestGamePackUser(userObj) {
+  const me = userObj || getGamePackUser();
+  if (!me) return true;
+  const role = String(me.role || '').trim().toLowerCase();
+  const uname = String(me.username || '').trim();
+  return role === 'public' || uname === '' || uname === '공용';
+}
+
+function getGamePackPoints() {
+  const me = getGamePackUser();
+  if (isGuestGamePackUser(me)) return 0;
+  if (typeof window.getUserPoints === 'function') {
+    return Number(window.getUserPoints(me.username)) || 0;
+  }
+  return Number(me?.points ?? 10000) || 0;
+}
+
+function formatGamePackPt(val) {
+  const num = Math.round((Number(val) || 0) * 100) / 100;
+  if (Math.abs(num - Math.round(num)) >= 0.005) {
+    return `${num.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pt`;
+  }
+  return `${Math.round(num).toLocaleString('ko-KR')} pt`;
+}
+
+function setGamePackStatus(msg, isError = false) {
+  const el = document.getElementById('gp-status-line');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.color = isError ? '#ff7675' : '#48dbfb';
+}
+
+function refreshGamePackPointsHud() {
+  const me = getGamePackUser();
+  const isGuest = isGuestGamePackUser(me);
+  const badge = document.getElementById('gp-user-points-val');
+  if (badge) {
+    badge.textContent = isGuest ? '비로그인(미적립)' : formatGamePackPt(getGamePackPoints());
+  }
+}
+
+function awardGamePackPoints(amount, reason = '미니게임 보상') {
+  const delta = Math.round((Number(amount) || 0) * 100) / 100;
+  if (delta === 0) return { ok: false, message: '변동 포인트가 0입니다.' };
+
+  const me = getGamePackUser();
+  if (isGuestGamePackUser(me)) {
+    const msg = '[GUEST] 공용 단말기(비로그인) 상태에서는 게임 포인트가 적립되지 않습니다.';
+    setGamePackStatus(msg, true);
+    return { ok: false, message: msg };
+  }
+
+  if (typeof window.awardArchivePoints === 'function') {
+    const res = window.awardArchivePoints(delta, reason, me.username);
+    refreshGamePackPointsHud();
+    if (res?.ok) {
+      if (delta > 0) safePlayGameTone('open');
+      setGamePackStatus(`[전산정산] ${reason}: ${delta > 0 ? '+' : ''}${formatGamePackPt(delta)} (잔액: ${formatGamePackPt(res.points)})`);
+    } else if (res?.message) {
+      setGamePackStatus(res.message, true);
+    }
+    return res;
+  }
+
+  return { ok: false, message: '통합 포인트 전산 모듈이 로드되지 않았습니다.' };
+}
+
+function spendGamePackPoints(amount, reason = '미니게임 참가비') {
+  const cost = Math.abs(Math.round((Number(amount) || 0) * 100) / 100);
+  if (cost <= 0) return { ok: true, points: getGamePackPoints() };
+  return awardGamePackPoints(-cost, reason);
+}
+
 function applyGamePackResponsiveStyle() {
   if (document.getElementById(GP_RESPONSIVE_STYLE_ID)) return;
   const parent = document.head || document.documentElement;
@@ -111,6 +199,59 @@ function applyGamePackResponsiveStyle() {
     }
     .gp-sol-card:active {
       transform: translateY(1px);
+    }
+    .gp-hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #000080;
+      color: #ffffff;
+      border: 2px solid #111111;
+      padding: 6px 8px;
+      margin-bottom: 8px;
+      font-family: var(--font-mono, "Consolas", monospace);
+      font-size: 0.76rem;
+    }
+    .gp-hud-pt-pill {
+      display: inline-block;
+      background: #ffd83b;
+      color: #111111;
+      border: 1.5px solid #111111;
+      padding: 1px 7px;
+      font-weight: 900;
+    }
+    .gp-reward-strip {
+      background: #fffdf2;
+      border-top: 2px solid #808080;
+      border-left: 2px solid #808080;
+      border-right: 2px solid #ffffff;
+      border-bottom: 2px solid #ffffff;
+      padding: 5px 8px;
+      margin-bottom: 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #222222;
+      line-height: 1.4;
+    }
+    .gp-guest-notice {
+      background: #fff3cd;
+      border: 2px solid #111111;
+      color: #111111;
+      padding: 5px 8px;
+      margin-bottom: 8px;
+      font-size: 0.73rem;
+      font-weight: 800;
+    }
+    .gp-status-bar {
+      margin-top: 8px;
+      padding: 5px 8px;
+      background: #111111;
+      color: #48dbfb;
+      font-family: var(--font-mono, "Consolas", monospace);
+      font-size: 0.72rem;
+      font-weight: 800;
     }
     #gamepack-body .gp-tab-bar {
       display: flex;
@@ -334,10 +475,15 @@ function launchActiveGame(tabId) {
       playTone: safePlayGameTone,
       getArchivePool: getGameArchivePool,
       esc: safeGameEsc,
-      setCleanup: setGameCleanup
+      setCleanup: setGameCleanup,
+      awardPoints: awardGamePackPoints,
+      spendPoints: spendGamePackPoints,
+      getPoints: getGamePackPoints,
+      rewards: GAMEPACK_POINT_REWARDS,
+      setStatus: setGamePackStatus
     });
   } else {
-    stage.innerHTML = `<div style="padding:20px;text-align:center;font-weight:800;">모듈(${safeGameEsc(tabId)})이 로드되지 않았습니다.</div>`;
+    stage.innerHTML = `<div style="padding:20px;text-align:center;font-weight:800;">오락실 모듈(${safeGameEsc(tabId)})이 아직 적재되지 않았습니다.</div>`;
   }
 }
 
@@ -353,6 +499,17 @@ document.addEventListener('DOMContentLoaded', () => {
       runGameCleanup();
     }
   });
+  window.addEventListener('points:updated', () => {
+    refreshGamePackPointsHud();
+  });
+  window.addEventListener('user:login', () => {
+    const win = document.getElementById('win-gamepack');
+    if (win && win.classList.contains('open')) renderGamePackShell();
+  });
+  window.addEventListener('auth:login', () => {
+    const win = document.getElementById('win-gamepack');
+    if (win && win.classList.contains('open')) renderGamePackShell();
+  });
 });
 
 function renderGamePackShell() {
@@ -362,14 +519,57 @@ function renderGamePackShell() {
   const body = document.getElementById('gamepack-body');
   if (!body) return;
 
+  const me = getGamePackUser();
+  const isGuest = isGuestGamePackUser(me);
+  const ptsText = isGuest ? '비로그인(미적립)' : formatGamePackPt(getGamePackPoints());
+
   body.innerHTML = `
+    <div class="gp-hud-bar">
+      <div>
+        <strong>GAMEPACK95.EXE</strong> · 접속자: <span style="color:#ffd83b;font-weight:900;">${safeGameEsc(me?.username || '공용')}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span>가용 포인트: <span class="gp-hud-pt-pill" id="gp-user-points-val">${safeGameEsc(ptsText)}</span></span>
+        <button type="button" class="btn95 sm" id="btn-gp-open-stonks" style="min-height:22px;padding:1px 7px;font-size:0.7rem;">증권단말기 이동</button>
+      </div>
+    </div>
+
+    ${
+      isGuest
+        ? `<div class="gp-guest-notice">[GUEST] 현재 '공용' 단말기 비로그인 모드입니다. 미니게임 연습은 가능하나 승리 보상 포인트는 개인 계정 접속 시에만 적립됩니다.</div>`
+        : ''
+    }
+
+    <div class="gp-reward-strip">
+      ${GAMEPACK_PIXEL_ICONS.trophy} <strong>전산 포인트 보상 기준:</strong>
+      솔리테어 완주 <strong>+${GAMEPACK_POINT_REWARDS.SOLITAIRE_CLEAR}pt</strong> ·
+      지뢰찾기 소탕 <strong>+${GAMEPACK_POINT_REWARDS.MINE_CLEAR}pt</strong> ·
+      윷놀이 승리 <strong>+${GAMEPACK_POINT_REWARDS.YUT_WIN}pt</strong> ·
+      별점 하이로우 연승당 <strong>+${GAMEPACK_POINT_REWARDS.HILO_STREAK_UNIT}pt</strong> ·
+      SEC-RET 방어 단계당 <strong>+${GAMEPACK_POINT_REWARDS.SECRET_STAGE_UNIT}pt</strong>
+    </div>
+
     <div class="gp-tab-bar" role="tablist" aria-label="미니게임 선택">
       ${GAME_TABS.map(t => `
         <button type="button" class="pill-btn ${activeGameTab === t.id ? 'active' : ''}" data-gtab="${t.id}">${t.label}</button>
       `).join('')}
     </div>
+
     <div id="gamepack-stage" class="sunken-box"></div>
+
+    <div class="gp-status-bar" id="gp-status-line">
+      READY · 종목을 선택하여 플레이하십시오. 달성 보상은 통합 포인트 원장에 즉시 적립됩니다.
+    </div>
   `;
+
+  document.getElementById('btn-gp-open-stonks')?.addEventListener('click', () => {
+    safePlayGameTone('click');
+    if (window.Stonks95App && typeof window.Stonks95App.open === 'function') {
+      window.Stonks95App.open();
+    } else if (typeof openWindow === 'function') {
+      openWindow('win-stonks');
+    }
+  });
 
   body.querySelectorAll('[data-gtab]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -384,3 +584,6 @@ function renderGamePackShell() {
 
 window.renderGamePackShell = renderGamePackShell;
 window.GAMEPACK_PIXEL_ICONS = GAMEPACK_PIXEL_ICONS;
+window.GAMEPACK_POINT_REWARDS = GAMEPACK_POINT_REWARDS;
+window.awardGamePackPoints = awardGamePackPoints;
+window.spendGamePackPoints = spendGamePackPoints;
