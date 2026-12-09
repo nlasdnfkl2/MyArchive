@@ -4,12 +4,13 @@
 // ============================================================
 
 window.__MOD_VERSIONS = window.__MOD_VERSIONS || {};
-window.__MOD_VERSIONS.bootLogin = 'v2026.12.08-clean-2file';
+window.__MOD_VERSIONS.bootLogin = 'v2026.12.09-unified-points-login';
 
 const SESSION_USER_KEY = 'myarchive95_current_user_v2';
 const USERS_CACHE_KEY = 'myarchive95_users_cache_v2';
 const LOGIN_RESPONSIVE_STYLE_ID = 'myarchive95-login-responsive-style';
 const AVATAR_POPUP_ID = 'win95-avatar-picker-popup';
+const DEFAULT_USER_POINTS = 10000;
 
 if (typeof window.__BOOT_STOP_AT_BIOS !== 'boolean') {
   window.__BOOT_STOP_AT_BIOS = false;
@@ -243,6 +244,11 @@ function loginSafeTone(type) {
   }
 }
 
+function normalizeUserPoints(rawPts) {
+  const n = Number(rawPts);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : DEFAULT_USER_POINTS;
+}
+
 // ------------------------------------------------------------
 // 12종 도트(픽셀) 초상화 정의 및 선택 팝업
 // ------------------------------------------------------------
@@ -421,11 +427,11 @@ function openAvatarPickerPopup(anchorEl, ctx) {
 }
 
 // ------------------------------------------------------------
-// 사용자 세션, 목록 조회, 동기화 상태
+// 사용자 세션, 목록 조회, 포인트 및 동기화 상태
 // ------------------------------------------------------------
 const DEFAULT_FALLBACK_USERS = [
-  { id: 'USR-PUBLIC', username: '공용', role: 'public', bio: '[PUBLIC] 공용 단말기 모드 - 누구나 자유롭게 감상을 기록하고 광장 게시판에 공유', avatar: 'globe' },
-  { id: 'USR-OWNER', username: '문태양', role: 'owner', bio: '[SYSOP] 시스템 관리자 워크스테이션 - 개인 서재 및 광장 게시판 전체 관리', avatar: 'frog' }
+  { id: 'USR-PUBLIC', username: '공용', role: 'public', bio: '[PUBLIC] 공용 단말기 모드 - 누구나 자유롭게 감상을 기록하고 광장 게시판에 공유', avatar: 'globe', points: DEFAULT_USER_POINTS },
+  { id: 'USR-OWNER', username: '문태양', role: 'owner', bio: '[SYSOP] 시스템 관리자 워크스테이션 - 개인 서재 및 광장 게시판 전체 관리', avatar: 'frog', points: DEFAULT_USER_POINTS }
 ];
 
 window.currentOsUser = null;
@@ -452,6 +458,7 @@ function getCurrentUser() {
   if (window.currentOsUser) return window.currentOsUser;
   const saved = loginSafeLoadCache(SESSION_USER_KEY, null);
   if (saved && saved.username) {
+    saved.points = normalizeUserPoints(saved.points);
     window.currentOsUser = saved;
     return saved;
   }
@@ -463,7 +470,8 @@ function setCurrentUser(userObj) {
   const normalized = {
     ...userObj,
     role: normalizedRole,
-    avatar: normalizePixelAvatarKey(userObj.avatar, normalizedRole)
+    avatar: normalizePixelAvatarKey(userObj.avatar, normalizedRole),
+    points: normalizeUserPoints(userObj.points)
   };
   window.currentOsUser = normalized;
   loginSafeSaveCache(SESSION_USER_KEY, normalized);
@@ -491,12 +499,45 @@ function updateDesktopUserBadge() {
     const roleLabel = normRole === 'public' ? '비로그인' : (isAdmin ? '관리자' : '개인');
     badge.innerHTML = `${renderPixelAvatarHtml(user.avatar, 14, normRole)}<span>${loginSafeEsc(user.username)} (${roleLabel})</span>`;
   }
+
+  const pts = normalizeUserPoints(user?.points);
+  if (typeof window.updateShellPointsBadge === 'function') {
+    window.updateShellPointsBadge(pts);
+  } else {
+    const ptsText = document.getElementById('active-user-points-text');
+    if (ptsText) ptsText.textContent = `${pts.toLocaleString('ko-KR')} pt`;
+  }
+
   const winMainTitle = document.getElementById('win-main-title-text');
   if (winMainTitle && user) {
     winMainTitle.textContent = normRole === 'public'
       ? 'C:\\MY-ARCHIVE\\PUBLIC.EXE — 공용 단말기 아카이브'
       : `C:\\MY-ARCHIVE\\${user.username.toUpperCase()}.EXE — ${user.username}의 개인 아카이브`;
   }
+}
+
+async function syncCurrentUserPointsFromServer(targetUsername) {
+  const user = getCurrentUser();
+  const username = String(targetUsername || user?.username || '').trim();
+  const apiUrl = getGasApiUrl();
+  if (!username || !apiUrl) return normalizeUserPoints(user?.points);
+
+  try {
+    const res = await fetch(`${apiUrl}?action=user_points&username=${encodeURIComponent(username)}`, { redirect: 'follow' });
+    const json = await res.json();
+    if (json && json.status === 'success' && typeof json.points === 'number') {
+      const freshPts = normalizeUserPoints(json.points);
+      if (window.currentOsUser && window.currentOsUser.username === username) {
+        setCurrentUser({ ...window.currentOsUser, points: freshPts });
+      }
+      window.registeredOsUsers = (window.registeredOsUsers || []).map(u =>
+        u.username === username ? { ...u, points: freshPts } : u
+      );
+      loginSafeSaveCache(USERS_CACHE_KEY, window.registeredOsUsers);
+      return freshPts;
+    }
+  } catch {}
+  return normalizeUserPoints(user?.points);
 }
 
 let __syncPollTimer = null;
@@ -668,6 +709,7 @@ function openAccountSettingsModal() {
   const isPublic = String(curUser.role || '').toLowerCase() === 'public' || curUser.username === '공용';
   const curAvatar = normalizePixelAvatarKey(curUser.avatar, curUser.role);
   const curBio = String(curUser.bio || '').replace(/^\[(SYSOP|USER|PUBLIC)\]\s*/i, '');
+  const curPts = normalizeUserPoints(curUser.points);
 
   const modal = document.createElement('div');
   modal.id = 'win95-account-settings-modal';
@@ -676,7 +718,7 @@ function openAccountSettingsModal() {
   modal.innerHTML = `
     <div class="win95-login-dialog" style="width:100%;max-width:440px;margin:0;">
       <div class="win95-logon-titlebar">
-        <div class="win95-logon-title-left"><span>계정 설정 — ${loginSafeEsc(curUser.username)}</span></div>
+        <div class="win95-logon-title-left"><span>계정 등록 정보 — ${loginSafeEsc(curUser.username)}</span></div>
         <button type="button" id="btn-acct-close-x" class="win95-title-help-btn">X</button>
       </div>
       <div class="win95-logon-body">
@@ -684,7 +726,7 @@ function openAccountSettingsModal() {
           <div id="acct-modal-avatar-preview">${renderPixelAvatarHtml(curAvatar, 32, curUser.role)}</div>
           <div style="min-width:0;flex:1;">
             <div style="font-weight:900;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;">${loginSafeEsc(curUser.username)}</div>
-            <div style="font-size:0.75rem;color:#555;">${isPublic ? '공용 단말기 세션' : '개인 계정 세션'}</div>
+            <div style="font-size:0.75rem;color:#555;">${isPublic ? '공용 단말기 세션' : '개인 계정 세션'} · 가용 포인트: <strong style="color:#000080;">${curPts.toLocaleString('ko-KR')} pt</strong></div>
           </div>
         </div>
         ${!isPublic ? `
@@ -699,13 +741,13 @@ function openAccountSettingsModal() {
               </button>
             </div>
             <label class="win95-logon-label" for="acct-edit-bio">한줄 소개:</label>
-            <input type="text" id="acct-edit-bio" class="win95-logon-input" maxlength="60" value="${loginSafeEsc(curBio)}" placeholder="한줄 소개를 입력하세요" />
+            <input type="text" id="acct-edit-bio" class="win95-logon-input" maxlength="60" value="${loginSafeEsc(curBio)}" placeholder="한줄 자기소개를 입력하십시오" />
             <label class="win95-logon-label" for="acct-edit-pin">새 PIN(4자리):</label>
             <input type="password" id="acct-edit-pin" class="win95-logon-input" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="변경할 때만 4자리 입력" />
           </div>
         ` : `
           <div style="font-size:0.8rem;color:#333;padding:8px;background:#fff;border:1.5px solid #808080;margin-bottom:10px;">
-            공용 단말기로 접속 중입니다. 개인 계정으로 전환하려면 [로그아웃 / 계정 전환]을 누르십시오.
+            공용 단말기 회선으로 접속 중입니다. 개인 서재 및 통합 포인트 적립·투자를 이용하려면 [로그아웃 / 계정 전환]을 누르십시오.
           </div>
         `}
         <div class="win95-logon-actions" style="justify-content:space-between;margin-top:14px;gap:6px;flex-wrap:wrap;">
@@ -843,8 +885,14 @@ async function syncRegisteredUsersList() {
       loginSafeSaveCache(USERS_CACHE_KEY, json.users);
       if (window.currentOsUser?.username) {
         const syncedMe = json.users.find(u => u.username === window.currentOsUser.username);
-        if (syncedMe && syncedMe.role !== window.currentOsUser.role) {
-          setCurrentUser({ ...window.currentOsUser, role: syncedMe.role });
+        if (syncedMe) {
+          const nextRole = syncedMe.role || window.currentOsUser.role;
+          const nextPts = typeof syncedMe.points === 'number'
+            ? normalizeUserPoints(syncedMe.points)
+            : normalizeUserPoints(window.currentOsUser.points);
+          if (nextRole !== window.currentOsUser.role || nextPts !== window.currentOsUser.points) {
+            setCurrentUser({ ...window.currentOsUser, role: nextRole, points: nextPts });
+          }
         }
       }
       populateLoginAccountSelect();
@@ -970,7 +1018,7 @@ function showLoginError(msg) {
   errBox.style.display = 'flex';
 }
 
-function finishDesktopLogin(userObj) {
+function finishDesktopLogin(userObj, options = {}) {
   window.__ARCHIVE_LOGGED_IN = true;
   closeAvatarPickerPopup();
   window.stopPreClickWaitAudio?.();
@@ -981,8 +1029,10 @@ function finishDesktopLogin(userObj) {
   const bootState = window.__ARCHIVE_BOOT_STATE || (window.__ARCHIVE_BOOT_STATE = {});
   bootState.stage = 'done';
 
-  setCurrentUser(userObj);
+  const normalizedPts = normalizeUserPoints(userObj?.points);
+  setCurrentUser({ ...userObj, points: normalizedPts });
   hookArchiveSyncLifecycle();
+  syncCurrentUserPointsFromServer(userObj?.username);
 
   const normRole = String(userObj.role || '').trim().toLowerCase();
   const isAdmin = typeof window.isAdminUser === 'function'
@@ -991,12 +1041,19 @@ function finishDesktopLogin(userObj) {
 
   const statusLeft = document.getElementById('status-left');
   if (statusLeft) {
-    if (normRole === 'public') statusLeft.textContent = '[GUEST] 공용 단말기 접속 중 — 광장 게시판 및 공용 자료 열람 활성화';
-    else if (isAdmin) statusLeft.textContent = `[SYSOP] 관리자(${userObj.username}) 접속 완료 — 개인 보관함 및 광장 게시판 전체 관리 권한`;
-    else statusLeft.textContent = `[LOGIN] ${userObj.username}님 환영합니다 — 개인 감상 보관함 및 광장 게시판 준비 완료`;
+    if (options.isNewSignup) {
+      statusLeft.textContent = `[NEW USER] ${userObj.username}님 개설 완료 — 가입 축하금 ${normalizedPts.toLocaleString('ko-KR')} pt가 전산 원장에 지급되었습니다`;
+    } else if (normRole === 'public') {
+      statusLeft.textContent = '[GUEST] 공용 단말기 접속 중 — 광장 게시판 및 공용 자료 열람 활성화';
+    } else if (isAdmin) {
+      statusLeft.textContent = `[SYSOP] 관리자(${userObj.username}) 접속 완료 — 가용 포인트 ${normalizedPts.toLocaleString('ko-KR')} pt · 전체 관리 권한`;
+    } else {
+      statusLeft.textContent = `[LOGIN] ${userObj.username}님 환영합니다 — 가용 포인트 ${normalizedPts.toLocaleString('ko-KR')} pt · 개인 보관함 준비 완료`;
+    }
   }
 
   window.playWin95StartupSound?.(true, bootState);
+  window.dispatchEvent(new CustomEvent('user:login', { detail: getCurrentUser() }));
   if (typeof window.refreshAllViews === 'function') window.refreshAllViews();
 
   const overlay = document.getElementById('os-boot-overlay');
@@ -1110,9 +1167,9 @@ async function submitNewUserSignup() {
   }
 
   const btn = document.getElementById('btn-win95-signup-submit');
-  const prevBtnText = btn ? btn.textContent : '계정 생성 및 즉시 로그인';
+  const prevBtnText = btn ? btn.textContent : '계정 개설 및 즉시 접속';
   loginUiState.isSubmitting = true;
-  if (btn) { btn.disabled = true; btn.textContent = '계정 생성 중...'; }
+  if (btn) { btn.disabled = true; btn.textContent = '전산 원장 개설 중...'; }
 
   try {
     const res = await fetch(apiUrl, {
@@ -1125,9 +1182,13 @@ async function submitNewUserSignup() {
     const json = JSON.parse(rawText);
 
     if (json?.status === 'success' && json.user) {
-      window.registeredOsUsers = [...(window.registeredOsUsers || []), json.user];
+      const newUserObj = {
+        ...json.user,
+        points: normalizeUserPoints(json.user.points)
+      };
+      window.registeredOsUsers = [...(window.registeredOsUsers || []), newUserObj];
       loginSafeSaveCache(USERS_CACHE_KEY, window.registeredOsUsers);
-      finishDesktopLogin(json.user);
+      finishDesktopLogin(newUserObj, { isNewSignup: true });
     } else {
       showLoginError(json?.message || '계정 생성에 실패했습니다.');
     }
@@ -1276,6 +1337,8 @@ Object.assign(window, {
   formatRetroBio,
   getCurrentUser,
   setCurrentUser,
+  updateDesktopUserBadge,
+  syncCurrentUserPointsFromServer,
   logoutToLoginScreen,
   openAccountSettingsModal,
   setArchiveSyncStatus,
@@ -1289,6 +1352,7 @@ function initBootLogin() {
   applyLoginResponsiveStyle();
   renderSignupAvatarPicker();
   bindLoginAndAccountEvents();
+  updateDesktopUserBadge();
   hookArchiveSyncLifecycle();
 }
 
