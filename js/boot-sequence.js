@@ -22,6 +22,7 @@
   const HOLD_AFTER_PRELOAD_MS = 900;
   const TAPE_FADE_MS = 400;
 
+  // MyArchive/ 디렉토리 구조 기준 실제 파일 목록 가중치
   const FILE_WEIGHTS = [
     ['css/style.css', 2.4],
     ['js/archive-app.js', 6.8],
@@ -38,13 +39,16 @@
     ['js/print95.js', 1.8],
     ['js/recycle-bin.js', 1.6],
     ['js/setup-backup.js', 2.0],
+    ['js/tutorial-achievements.js', 1.8],
+    ['js/stonks-app.js', 1.8],
+    ['js/EXIT.js', 1.4],
+    ['js/gamepack-shell.js', 1.6],
     ['js/game/solitaire.js', 2.2],
     ['js/game/minesweeper.js', 1.8],
     ['js/game/yut.js', 2.6],
     ['js/game/hilo.js', 1.6],
     ['js/game/sec-ret-sprites.js', 1.4],
-    ['js/game/sec-ret.js', 1.8],
-    ['js/gamepack.js', 1.6]
+    ['js/game/sec-ret.js', 1.8]
   ];
 
   // 전역 부팅 정책 및 단일 상태 머신
