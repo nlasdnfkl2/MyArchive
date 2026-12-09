@@ -1,21 +1,44 @@
 // ============================================================
 // GAMEPACK MODULE — 작품 별점 하이로우 (Star Rating Hi-Lo)
+// Unified Points Economy & 1995 PC-Comm / Win95 Terminal Edition
 // ============================================================
 
 window.GamePackModules = window.GamePackModules || {};
 
 window.GamePackModules.hilo = {
-  render({ stage, icons, playTone, getArchivePool, esc }) {
+  render({ stage, icons, playTone, getArchivePool, esc, awardPoints, rewards, setStatus }) {
     const pool = getArchivePool();
+    const unitPt = Number(rewards?.HILO_STREAK_UNIT) || 15;
 
     if (!pool || pool.length < 2) {
-      stage.innerHTML = `<div style="padding:20px;text-align:center;font-weight:800;">별점 하이로우 대결을 진행하려면 최소 2건 이상의 감상 기록이 필요합니다. 먼저 감상 기록을 등록해 주십시오.</div>`;
+      stage.innerHTML = `<div style="padding:20px;text-align:center;font-weight:800;">별점 하이로우 대결을 진행하려면 최소 2건 이상의 감상 기록이 필요합니다. 먼저 자료실에 감상 기록을 등록해 주십시오.</div>`;
       return;
     }
 
     let streak = 0;
     let bestStreak = 0;
-    let feedback = '오른쪽 작품의 평점이 왼쪽 작품보다 높거나 같을지 맞추어 보십시오.';
+    let sessionEarnedPt = 0;
+    let feedback = `오른쪽 작품의 평점이 왼쪽 기준 작품보다 높거나 같을지 선택하십시오. (정답 시 연승당 +${unitPt} pt 적립)`;
+
+    const grantStreakReward = currentStreak => {
+      const earned = currentStreak * unitPt;
+      const awardFn =
+        typeof awardPoints === 'function'
+          ? awardPoints
+          : typeof window.awardGamePackPoints === 'function'
+          ? window.awardGamePackPoints
+          : typeof window.awardArchivePoints === 'function'
+          ? window.awardArchivePoints
+          : null;
+
+      if (!awardFn) return { ok: false, earned, isGuest: false };
+      const res = awardFn(earned, `별점 하이로우 ${currentStreak}연승 보상`);
+      if (res && res.ok) {
+        sessionEarnedPt += earned;
+        return { ok: true, earned, isGuest: false };
+      }
+      return { ok: false, earned, isGuest: true };
+    };
 
     const pickPair = () => {
       const aIdx = Math.floor(Math.random() * pool.length);
@@ -34,6 +57,7 @@ window.GamePackModules.hilo = {
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
             <span class="tag-mini">연속 정답: ${streak}연승</span>
             <span class="tag-mini" style="background:var(--brutal-yellow);">최고: ${bestStreak}연승</span>
+            <span class="tag-mini" style="background:#b8f7c4;">획득: +${sessionEarnedPt.toLocaleString('ko-KR')} pt</span>
           </div>
         </div>
         <p style="font-size:0.82rem;font-weight:800;margin-bottom:10px;">${esc(feedback)}</p>
@@ -65,40 +89,44 @@ window.GamePackModules.hilo = {
         </div>
       `;
 
-      document.getElementById('btn-hilo-up')?.addEventListener('click', () => {
+      const handleGuess = isHigherOrEqual => {
         revealed = true;
-        if (Number(rightItem.rating) >= Number(leftItem.rating)) {
-          streak++;
-          bestStreak = Math.max(bestStreak, streak);
-          feedback = `[정답] 「${rightItem.title}」의 평점은 ${rightItem.rating}점입니다.`;
-          playTone('fanfare');
-        } else {
-          streak = 0;
-          feedback = `[오답] 「${rightItem.title}」의 평점은 ${rightItem.rating}점으로 더 낮았습니다.`;
-          playTone('boom');
-        }
-        draw();
-      });
+        const rScore = Number(rightItem.rating);
+        const lScore = Number(leftItem.rating);
+        const isCorrect = isHigherOrEqual ? rScore >= lScore : rScore < lScore;
 
-      document.getElementById('btn-hilo-down')?.addEventListener('click', () => {
-        revealed = true;
-        if (Number(rightItem.rating) < Number(leftItem.rating)) {
-          streak++;
+        if (isCorrect) {
+          streak += 1;
           bestStreak = Math.max(bestStreak, streak);
-          feedback = `[정답] 「${rightItem.title}」의 평점은 ${rightItem.rating}점입니다.`;
+          const rewardInfo = grantStreakReward(streak);
+          const ptSuffix = rewardInfo.ok
+            ? ` (통합 포인트 +${rewardInfo.earned} pt 적립 완료)`
+            : rewardInfo.isGuest
+            ? ' (공용 단말기 연습 모드 — 포인트 미적립)'
+            : '';
+          feedback = `[정답 · ${streak}연승] 「${rightItem.title}」의 평점은 ${rightItem.rating}점입니다.${ptSuffix}`;
           playTone('fanfare');
         } else {
           streak = 0;
-          feedback = `[오답] 「${rightItem.title}」의 평점은 ${rightItem.rating}점으로 더 높거나 같았습니다.`;
+          const reasonText = isHigherOrEqual
+            ? `평점은 ${rightItem.rating}점으로 기준보다 낮았습니다.`
+            : `평점은 ${rightItem.rating}점으로 기준보다 높거나 같았습니다.`;
+          feedback = `[판정 실패 · 연승 초기화] 「${rightItem.title}」의 ${reasonText}`;
+          if (typeof setStatus === 'function') {
+            setStatus('별점 하이로우 판정 실패 — 연승 기록이 0으로 초기화되었습니다.', true);
+          }
           playTone('boom');
         }
         draw();
-      });
+      };
+
+      document.getElementById('btn-hilo-up')?.addEventListener('click', () => handleGuess(true));
+      document.getElementById('btn-hilo-down')?.addEventListener('click', () => handleGuess(false));
 
       document.getElementById('btn-hilo-next')?.addEventListener('click', () => {
         [leftItem, rightItem] = pickPair();
         revealed = false;
-        feedback = '오른쪽 작품의 평점이 왼쪽 작품보다 높거나 같을지 맞추어 보십시오.';
+        feedback = `오른쪽 작품의 평점이 왼쪽 기준 작품보다 높거나 같을지 선택하십시오. (현재 ${streak}연승 · 다음 정답 시 +${(streak + 1) * unitPt} pt)`;
         playTone('click');
         draw();
       });
